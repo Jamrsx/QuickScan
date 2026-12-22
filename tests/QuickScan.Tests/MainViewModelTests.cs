@@ -1,0 +1,283 @@
+using Microsoft.Extensions.Time.Testing;
+using QuickScan.App.ViewModels;
+using QuickScan.Core;
+
+namespace QuickScan.Tests;
+
+public sealed class MainViewModelTests : IDisposable
+{
+    sealed class FakeDialogs : IDialogs
+    {
+        public List<string> Messages { get; } = [];
+        public bool Confirm { get; set; } = true;
+        public string? Name { get; set; }
+        public Queue<SaveChoice> SaveChoices { get; } = [];
+        public string? Folder { get; set; }
+        public Action? OnSaveProblem { get; set; }
+        public Action? OnMessage { get; set; }
+        public Task ShowMessageAsync(string title, string message) { OnMessage?.Invoke(); Messages.Add(message); return Task.CompletedTask; }
+        public Task<bool> ConfirmAsync(string title, string message, string confirmText) { Messages.Add(message); return Task.FromResult(Confirm); }
+        public Task<string?> AskNameAsync(ScanButton button) => Task.FromResult(Name);
+        public Task<SaveChoice> AskSaveProblemAsync(Exception error) { OnSaveProblem?.Invoke(); return Task.FromResult(SaveChoices.Dequeue()); }
+        public string? PickFolder(string current) => Folder;
+        public void Open(string path) { }
+    }
+
+    readonly TestFolder folder = new();
+    readonly FakeScanner scanner = new();
+    readonly FakeDialogs dialogs = new();
+    readonly ButtonStore store;
+    readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero));
+
+    public MainViewModelTests()
+    {
+        time.SetLocalTimeZone(TimeZoneInfo.Utc);
+        store = new ButtonStore(folder.File("settings"));
+    }
+
+    public void Dispose() => folder.Dispose();
+
+    string Scans => folder.File("scans");
+    string[] Saved => Directory.Exists(Scans) ? Directory.GetFiles(Scans).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal).ToArray() : [];
+    ScanButton Button(string name, ButtonType type = ButtonType.Normal) => ScanButton.CreateDefault(type) with { Name = name, FileName = name, Folder = Scans };
+
+    async Task<MainViewModel> StartAsync(params ScanButton[] buttons)
+    {
+        if (buttons.Length > 0) store.Save(buttons);
+        var main = new MainViewModel(scanner, store, new DocumentSaver(), time, dialogs);
+        await main.InitializeAsync();
+        return main;
+    }
+
+    [Fact]
+    public async Task Buttons_AppearInSavedOrder_AndAutoIsOff()
+    {
+        var main = await StartAsync(Button("B"), Button("A", ButtonType.AutoContinuous));
+        Assert.Equal(["B", "A"], main.Cards.Select(c => c.Name));
+        Assert.All(main.Cards, c => Assert.False(c.IsOn));
+    }
+
+    [Fact]
+    public async Task Click_ScansAndShowsResult()
+    {
+        var main = await StartAsync(Button("lrv"));
+        scanner.Sheets = 2;
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Equal(["lrv.pdf"], Saved);
+        Assert.NotNull(main.Result);
+        Assert.False(main.Cards[0].IsScanning);
+    }
+
+    [Fact]
+    public async Task AskName_UsesAnswer_AndCancelDoesNotScan()
+    {
+        var main = await StartAsync(Button("lrv") with { AskName = true });
+        scanner.Sheets = 1;
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Equal(0, scanner.Attempts);
+        dialogs.Name = "other";
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Equal(["other.pdf"], Saved);
+    }
+
+    [Fact]
+    public async Task SecondScan_CannotStartDuringTheFirst()
+    {
+        var main = await StartAsync(Button("a"), Button("b"));
+        scanner.Hold = new TaskCompletionSource();
+        scanner.Sheets = 1;
+        var first = main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        await main.ScanCommand.ExecuteAsync(main.Cards[1]);
+        Assert.Equal(1, scanner.Attempts);
+        scanner.Hold.SetResult();
+        await first;
+    }
+
+    [Fact]
+    public async Task NoScanner_ShowsNotConnected()
+    {
+        scanner.Scanners.Clear();
+        var main = await StartAsync(Button("a"));
+        Assert.False(main.IsConnected);
+        Assert.Equal("Not connected", main.StatusText);
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Contains("not connected", Assert.Single(dialogs.Messages));
+        Assert.Equal(0, scanner.Attempts);
+    }
+
+    [Fact]
+    public async Task EmptyFeeder_AsksForPaper()
+    {
+        var main = await StartAsync(Button("a"));
+        dialogs.OnMessage = () => Assert.False(main.Cards[0].IsScanning || main.IsScanning);
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Contains("Load paper", Assert.Single(dialogs.Messages));
+    }
+
+    [Fact]
+    public async Task UnpluggedScanner_IsReplacedByTheRemainingOne()
+    {
+        scanner.Scanners.Add(new("second", "Second"));
+        var main = await StartAsync(Button("a"));
+        main.SelectedScanner = main.Scanners[1];
+        scanner.Sheets = 1;
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Equal("second", scanner.LastScannerId);
+        scanner.Scanners.RemoveAt(1);
+        await main.RefreshScannersAsync();
+        Assert.Equal("fake", main.SelectedScanner?.Id);
+    }
+
+    [Fact]
+    public async Task Refresh_KeepsTheChosenScanner()
+    {
+        scanner.Scanners.Add(new("second", "Second"));
+        var main = await StartAsync();
+        main.SelectedScanner = main.Scanners[1];
+        await main.RefreshScannersAsync();
+        Assert.Equal("second", main.SelectedScanner?.Id);
+    }
+
+    [Fact]
+    public async Task Delete_AsksFirst_AndKeepsScannedFiles()
+    {
+        var main = await StartAsync(Button("lrv"));
+        scanner.Sheets = 1;
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        dialogs.Confirm = false;
+        await main.DeleteCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Single(main.Cards);
+        dialogs.Confirm = true;
+        await main.DeleteCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Empty(main.Cards);
+        Assert.Empty(store.Load().Buttons);
+        Assert.Equal(["lrv.pdf"], Saved);
+    }
+
+    [Fact]
+    public async Task NewEditedAndDuplicatedButtons_AreStoredAtOnce()
+    {
+        var main = await StartAsync();
+        await main.NewCommand.ExecuteAsync(null);
+        main.Editor!.Name = "LRV";
+        main.SaveEditorCommand.Execute(null);
+        Assert.Null(main.Editor);
+        await main.DuplicateCommand.ExecuteAsync(main.Cards[0]);
+        await main.EditCommand.ExecuteAsync(main.Cards[0]);
+        main.Editor!.Name = "Changed";
+        main.SaveEditorCommand.Execute(null);
+        var stored = store.Load().Buttons;
+        Assert.Equal(["Changed", "LRV copy"], stored.Select(b => b.Name));
+        Assert.NotEqual(stored[0].Id, stored[1].Id);
+    }
+
+    [Fact]
+    public async Task OldFileOpen_CanBeSavedAsCopy()
+    {
+        Directory.CreateDirectory(Scans);
+        File.WriteAllText(Path.Combine(Scans, "lrv.pdf"), "old");
+        var main = await StartAsync(Button("lrv") with { OnExists = ExistsAction.Replace });
+        scanner.Sheets = 1;
+        dialogs.SaveChoices.Enqueue(SaveChoice.TryAgain);
+        dialogs.SaveChoices.Enqueue(SaveChoice.SaveCopy);
+        using (File.Open(Path.Combine(Scans, "lrv.pdf"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Equal(["lrv.pdf", "lrv_1.pdf"], Saved);
+    }
+
+    [Fact]
+    public async Task DiscardAfterSaveProblem_NeedsConfirmation()
+    {
+        var letter = "ZYXWVUT".First(c => !Directory.Exists($@"{c}:\"));
+        var main = await StartAsync(Button("lrv") with { Folder = $@"{letter}:\x" });
+        scanner.Sheets = 1;
+        dialogs.Confirm = false;
+        dialogs.Folder = Scans;
+        dialogs.SaveChoices.Enqueue(SaveChoice.Discard);
+        dialogs.SaveChoices.Enqueue(SaveChoice.OtherFolder);
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Equal(["lrv.pdf"], Saved);
+    }
+
+    async Task Wait(MainViewModel main, double seconds)
+    {
+        for (var t = 0.0; t < seconds; t += 0.5)
+        {
+            time.Advance(TimeSpan.FromSeconds(0.5));
+            await main.TickAsync();
+        }
+    }
+
+    [Fact]
+    public async Task AutoContinuous_ShowsProgressThenTurnsOff()
+    {
+        var main = await StartAsync(Button("all", ButtonType.AutoContinuous));
+        var card = main.Cards[0];
+        scanner.Sheets = 3;
+        await main.ToggleAutoCommand.ExecuteAsync(card);
+        Assert.True(card.IsOn);
+        await Wait(main, 2);
+        Assert.Equal((3, true), (card.PageCount, card.CanFinish));
+        Assert.Contains("10", card.StatusText);
+        await Wait(main, 10);
+        Assert.False(card.IsOn);
+        Assert.Equal(["all.pdf"], Saved);
+    }
+
+    [Fact]
+    public async Task AutoOn_BlocksNormalScanAndEditing()
+    {
+        var main = await StartAsync(Button("a"), Button("auto", ButtonType.AutoIndividual));
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[1]);
+        scanner.Sheets = 1;
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        await main.EditCommand.ExecuteAsync(main.Cards[1]);
+        Assert.Equal(2, dialogs.Messages.Count);
+        Assert.Equal(0, scanner.Attempts);
+        Assert.Null(main.Editor);
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[1]);
+        Assert.False(main.Cards[1].IsOn);
+    }
+
+    [Fact]
+    public async Task AutoJam_ShowsProblemOnCard_AndResumes()
+    {
+        var main = await StartAsync(Button("auto", ButtonType.AutoIndividual));
+        scanner.FailAfterSheets = ScannerProblem.PaperJam;
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
+        await Wait(main, 2);
+        Assert.True(main.Cards[0].IsPaused);
+        Assert.Contains("jammed", main.Cards[0].StatusText);
+        scanner.FailAfterSheets = null;
+        main.ResumeAutoCommand.Execute(null);
+        Assert.False(main.Cards[0].IsPaused);
+    }
+
+    [Fact]
+    public async Task AutoSaveProblem_AsksOnce_AndRecovers()
+    {
+        var letter = "ZYXWVUT".First(c => !Directory.Exists($@"{c}:\"));
+        var main = await StartAsync(Button("auto", ButtonType.AutoIndividual) with { Folder = $@"{letter}:\x" });
+        dialogs.Folder = Scans;
+        dialogs.SaveChoices.Enqueue(SaveChoice.OtherFolder);
+        scanner.Sheets = 1;
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
+        await Wait(main, 2);
+        Assert.Single(Saved);
+        Assert.True(main.Cards[0].IsOn);
+    }
+
+    [Theory]
+    [InlineData(CloseChoice.Save, true, 1)]
+    [InlineData(CloseChoice.Discard, true, 0)]
+    public async Task Closing_WithUnsavedPages_SavesOrDiscards(CloseChoice choice, bool closes, int files)
+    {
+        var main = await StartAsync(Button("all", ButtonType.AutoContinuous));
+        scanner.Sheets = 2;
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
+        await Wait(main, 2);
+        Assert.Equal(2, main.UnsavedPageCount);
+        Assert.Equal(closes, await main.CloseAsync(choice));
+        Assert.Equal(files, Saved.Length);
+    }
+}

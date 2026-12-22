@@ -1,0 +1,166 @@
+<ui:FluentWindow x:Class="QuickScan.App.Views.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:views="clr-namespace:QuickScan.App.Views"
+                 Title="QuickScan" Icon="/Assets/app.ico"
+                 Width="1040" Height="700" MinWidth="560" MinHeight="480"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="CardArea" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Area" CornerRadius="7" Background="{TemplateBinding Background}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <ui:TitleBar Grid.ColumnSpan="2" Title="QuickScan">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="/Assets/app.ico" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+
+        <Border Grid.Row="1" Margin="24,8,24,0" Padding="16,12" CornerRadius="8" BorderThickness="1"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="9" Height="9" Margin="0,1,8,0">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                        <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <ui:SymbolIcon Symbol="Print24" FontSize="22" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <Grid VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Text="{Binding SelectedScanner.Name, FallbackValue='No scanner found', TargetNullValue='No scanner found'}"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               Visibility="{Binding HasSeveralScanners, Converter={StaticResource HideWhen}}" />
+                    <ComboBox ItemsSource="{Binding Scanners}" SelectedItem="{Binding SelectedScanner}" DisplayMemberPath="Name"
+                              AutomationProperties.Name="Scanner" MinWidth="240"
+                              Visibility="{Binding HasSeveralScanners, Converter={StaticResource ShowWhen}}" />
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <DockPanel Grid.Row="2">
+            <Border DockPanel.Dock="Bottom" Margin="24,0,24,20" Padding="12" CornerRadius="8" BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Visibility="{Binding Result, Converter={StaticResource ShowWhen}}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Appearance="Transparent" Icon="{ui:SymbolIcon Dismiss24}" VerticalAlignment="Top"
+                               Command="{Binding DismissResultCommand}" AutomationProperties.Name="Close result" />
+                    <Border Width="66" Height="88" Margin="0,0,16,0" Background="White" BorderThickness="1"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                        <Image Source="{Binding Result.Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+                            <Run Text="Saved" /> <Run Text="{Binding Result.FileName, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Margin="0,2,0,8" Text="{Binding Result.Folder}" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.75" />
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Button Content="Open file" Command="{Binding OpenResultFileCommand}" />
+                            <ui:Button Content="Open folder" Margin="8,0,0,0" Command="{Binding OpenResultFolderCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,20,12,12">
+                <ItemsControl x:Name="CardList" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemsSource>
+                        <CompositeCollection>
+                            <CollectionContainer x:Name="ButtonCards" />
+                            <views:NewCard />
+                        </CompositeCollection>
+                    </ItemsControl.ItemsSource>
+                    <ItemsControl.ItemTemplateSelector>
+                        <views:CardTemplateSelector>
+                            <views:CardTemplateSelector.NewCard>
+                                <DataTemplate>
+                                    <Button Width="224" Height="168" Margin="0,0,12,12" Style="{StaticResource CardArea}"
+                                            Command="{Binding DataContext.NewCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            AutomationProperties.Name="New button">
+                                        <Grid>
+                                            <Rectangle RadiusX="8" RadiusY="8" StrokeThickness="1" StrokeDashArray="4 3"
+                                                       Stroke="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <ui:SymbolIcon Symbol="Add24" FontSize="24" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                <TextBlock Margin="0,8,0,0" Text="New button" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </views:CardTemplateSelector.NewCard>
+                            <views:CardTemplateSelector.ButtonCard>
+                                <DataTemplate>
+                                    <views:ScanCard />
+                                </DataTemplate>
+                            </views:CardTemplateSelector.ButtonCard>
+                        </views:CardTemplateSelector>
+                    </ItemsControl.ItemTemplateSelector>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+
+        <Border x:Name="EditorPanel" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="380" Margin="0,8,0,0"
+                BorderThickness="1,1,0,0" CornerRadius="8,0,0,0"
+                Background="{DynamicResource LayerFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Visibility="{Binding Editor, Converter={StaticResource ShowWhen}}">
+            <Border.RenderTransform>
+                <TranslateTransform />
+            </Border.RenderTransform>
+            <views:ButtonEditor />
+        </Border>
+
+        <ui:ContentDialogHost x:Name="DialogHost" Grid.RowSpan="3" Grid.ColumnSpan="2" />
+    </Grid>
+</ui:FluentWindow>
