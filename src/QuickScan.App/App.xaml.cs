@@ -42,6 +42,13 @@ public partial class App : Application
         var main = new MainViewModel(scanner, new ButtonStore(DataFolder), new DocumentSaver(), TimeProvider.System, dialogs);
         var window = new MainWindow(main, dialogs);
         MainWindow = window;
+        SessionEnding += (_, ending) =>
+        {
+            if (!main.HasUnsavedWork) return;
+            // Hold the sign-out or shutdown, and ask what to do with the pages.
+            ending.Cancel = true;
+            Dispatcher.BeginInvoke(window.Close);
+        };
         window.Show();
         ThreadPool.RegisterWaitForSingleObject(showWindow, (_, _) => Dispatcher.BeginInvoke(window.BringForward), null, Timeout.Infinite, false);
     }

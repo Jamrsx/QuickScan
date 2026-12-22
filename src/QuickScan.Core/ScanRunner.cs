@@ -16,9 +16,9 @@ public class ScanRunner(IScanner scanner, DocumentSaver saver, TimeProvider time
         var pages = new List<ScannedPage>();
         try
         {
-            await scanner.ScanAsync(scannerId, button.Scan, ScanWork.FormatFor(button), work, page =>
+            await scanner.ScanAsync(scannerId, button.Scan, ScanWork.FormatFor(button), work, sheet =>
             {
-                pages.Add(page);
+                pages.AddRange(sheet);
                 pageCount?.Report(pages.Count);
             }, cancel);
             cancel.ThrowIfCancellationRequested();

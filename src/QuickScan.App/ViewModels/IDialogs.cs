@@ -13,6 +13,7 @@ public interface IDialogs
     /// <summary>Returns the file name for one scan, or null if the user backed out.</summary>
     Task<string?> AskNameAsync(ScanButton button);
     Task<SaveChoice> AskSaveProblemAsync(Exception error);
+    Task<CloseChoice> AskCloseAsync(int pages);
     string? PickFolder(string current);
     void Open(string path);
 }

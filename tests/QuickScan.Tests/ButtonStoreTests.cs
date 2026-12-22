@@ -62,4 +62,26 @@ public sealed class ButtonStoreTests : IDisposable
         Assert.Equal("{ a", File.ReadAllText(folder.File("buttons.json.damaged")));
         Assert.Equal("{ b", File.ReadAllText(folder.File("buttons.backup.json.damaged")));
     }
+
+    [Fact]
+    public void AfterUsingTheBackup_TheMainFileIsWhole()
+    {
+        var store = new ButtonStore(folder.Path);
+        store.Save(ThreeButtons());
+        store.Save(ThreeButtons());
+        File.WriteAllText(folder.File("buttons.json"), "{ broken");
+        Assert.True(store.Load().UsedBackup);
+        Assert.False(store.Load().UsedBackup);
+        Assert.Equal(3, store.Load().Buttons.Count);
+    }
+
+    [Fact]
+    public void BrieflyLockedFile_IsReadOnceItIsFree()
+    {
+        var store = new ButtonStore(folder.Path);
+        store.Save(ThreeButtons());
+        var locked = File.Open(folder.File("buttons.json"), FileMode.Open, FileAccess.Read, FileShare.None);
+        _ = Task.Delay(300).ContinueWith(_ => locked.Dispose());
+        Assert.Equal(3, store.Load().Buttons.Count);
+    }
 }

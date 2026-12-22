@@ -20,7 +20,8 @@ public partial class MainViewModel : ObservableObject
     CancellationTokenSource? scan;
     ScannerCapabilities? capabilities;
     string? capabilitiesOf;
-    bool refreshing, solvingAutoSave;
+    TaskCompletionSource? scanEnded;
+    bool refreshing, solvingAutoSave, closing, buttonsLoaded;
 
     public MainViewModel(IScanner scanner, ButtonStore store, DocumentSaver saver, TimeProvider time, IDialogs dialogs)
     {
@@ -50,12 +51,22 @@ public partial class MainViewModel : ObservableObject
 
     public bool IsConnected => SelectedScanner is not null;
     public bool HasSeveralScanners => Scanners.Count > 1;
-    public string StatusText => !IsConnected ? "Not connected" : IsScanning ? "Scanning" : "Ready";
+    public string StatusText => !IsConnected ? "Not connected" : IsScanning || auto.State == AutoState.Scanning ? "Scanning" : "Ready";
     public int UnsavedPageCount => auto.HasUnsavedPages ? auto.Unsaved?.PageCount ?? auto.PageCount : 0;
 
     public async Task InitializeAsync()
     {
-        var loaded = store.Load();
+        LoadResult loaded;
+        try
+        {
+            loaded = await Task.Run(store.Load);
+            buttonsLoaded = true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            loaded = new LoadResult([], false);
+            await dialogs.ShowMessageAsync("Buttons not loaded", "Your buttons couldn't be read, because another program is using the file. They are not lost. Close QuickScan, wait a moment, then open it again.");
+        }
         foreach (var button in loaded.Buttons) Cards.Add(new ButtonCardViewModel(button));
         await RefreshScannersAsync();
         if (loaded.UsedBackup)
@@ -114,6 +125,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         using var cancel = scan = new CancellationTokenSource();
+        var ended = scanEnded = new TaskCompletionSource();
         try
         {
             string? name = null;
@@ -136,7 +148,7 @@ public partial class MainViewModel : ObservableObject
         catch (ScannerException e)
         {
             ShowStopped();
-            await dialogs.ShowMessageAsync(e.Problem == ScannerProblem.NoPaper ? "No paper" : "Scan stopped", Messages.For(e.Problem));
+            await dialogs.ShowMessageAsync(e.Problem == ScannerProblem.NoPaper ? "No paper" : "Scan stopped", Messages.ForNormalScan(e.Problem));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -147,6 +159,7 @@ public partial class MainViewModel : ObservableObject
         {
             scan = null;
             ShowStopped();
+            ended.SetResult();
         }
 
         void ShowStopped()
@@ -212,9 +225,17 @@ public partial class MainViewModel : ObservableObject
     async Task CancelAutoAsync()
     {
         if (auto.Active?.Type == ButtonType.AutoContinuous && auto.HasUnsavedPages
-            && !await dialogs.ConfirmAsync("Discard this document?", $"{Messages.Pages(UnsavedPageCount)} will be lost.", "Discard")) return;
+            && !await AskWhileHeldAsync(() => dialogs.ConfirmAsync("Discard this document?", $"{Messages.Pages(UnsavedPageCount)} will be lost.", "Discard"))) return;
         await auto.CancelAsync();
         ShowAuto();
+    }
+
+    /// <summary>Keeps auto scan from saving by itself while the user is still deciding.</summary>
+    async Task<T> AskWhileHeldAsync<T>(Func<Task<T>> ask)
+    {
+        auto.Held = true;
+        try { return await ask(); }
+        finally { auto.Held = false; }
     }
 
     [RelayCommand]
@@ -249,20 +270,40 @@ public partial class MainViewModel : ObservableObject
     void ShowAuto()
     {
         foreach (var card in Cards) if (card.IsAuto) card.ShowAuto(auto);
+        OnPropertyChanged(nameof(StatusText));
     }
 
-    /// <summary>Prepares for closing the window. Returns false if it has to stay open.</summary>
-    public async Task<bool> CloseAsync(CloseChoice choice)
+    public bool CanCloseNow => !IsScanning && runner.Unsaved is null && auto.Active is null;
+
+    /// <summary>True while closing would lose pages. An auto button that is only waiting for paper doesn't count.</summary>
+    public bool HasUnsavedWork => IsScanning || runner.Unsaved is not null || auto.HasUnsavedPages || auto.State is AutoState.Scanning or AutoState.Saving;
+
+    /// <summary>Finishes or stops what is running, asking first if pages could be lost. Returns false if the window has to stay open.</summary>
+    public async Task<bool> CloseAsync()
     {
-        if (choice == CloseChoice.GoBack) return false;
-        if (choice == CloseChoice.Discard) await auto.CancelAsync();
-        else
+        // If a save question is already open, it has to be answered first.
+        if (closing || runner.Unsaved is not null || solvingAutoSave) return false;
+        closing = true;
+        try
         {
-            await auto.FinishAsync();
-            await AfterAutoActionAsync();
+            if (IsScanning)
+            {
+                var ended = scanEnded!.Task;
+                if (!await dialogs.ConfirmAsync("Stop the scan?", "The scan in progress won't be saved.", "Stop and close")) return false;
+                scan?.Cancel();
+                await ended;
+            }
+            if (auto.Active is not null)
+            {
+                var choice = UnsavedPageCount > 0 ? await AskWhileHeldAsync(() => dialogs.AskCloseAsync(UnsavedPageCount)) : CloseChoice.Save;
+                if (choice == CloseChoice.GoBack) return false;
+                if (choice == CloseChoice.Discard) await auto.CancelAsync();
+                else await auto.TurnOffAsync();
+                await AfterAutoActionAsync();
+            }
+            return CanCloseNow;
         }
-        scan?.Cancel();
-        return !auto.HasUnsavedPages;
+        finally { closing = false; }
     }
 
     // Buttons
@@ -287,11 +328,16 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    void SaveEditor()
+    async Task SaveEditorAsync()
     {
         if (Editor is not { CanSave: true } editor) return;
         var button = editor.ToButton();
-        if (Cards.FirstOrDefault(c => c.Button.Id == button.Id) is { } card) card.Button = button;
+        if (Cards.FirstOrDefault(c => c.Button.Id == button.Id) is { } card)
+        {
+            // It may have been turned on after the panel was opened.
+            if (!await CanChangeAsync(card)) return;
+            card.Button = button;
+        }
         else Cards.Add(new ButtonCardViewModel(button));
         Editor = null;
         StoreButtons();
@@ -334,6 +380,11 @@ public partial class MainViewModel : ObservableObject
 
     void StoreButtons()
     {
+        if (!buttonsLoaded)
+        {
+            _ = dialogs.ShowMessageAsync("Button not saved", "Your saved buttons couldn't be read, so they were left alone. Close QuickScan, open it again, then make this change.");
+            return;
+        }
         try { store.Save(Cards.Select(c => c.Button).ToList()); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

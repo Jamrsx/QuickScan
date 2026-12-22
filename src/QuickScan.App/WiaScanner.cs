@@ -55,26 +55,24 @@ public sealed class WiaScanner : IScanner, IDisposable
     }));
 
     public Task ScanAsync(string scannerId, ScanSettings settings, PageFormat format, string workFolder,
-        Action<ScannedPage> onPage, CancellationToken cancel) => Run(() =>
+        Action<IReadOnlyList<ScannedPage>> onSheet, CancellationToken cancel) => Run(() =>
     {
-        dynamic item = Translate(scannerId, () => Prepare(scannerId, settings));
-        var pages = 0;
-        var emptyInARow = 0;
-        while (true)
+        var (device, item) = Translate(scannerId, () => Prepare(scannerId, settings));
+        try
         {
-            cancel.ThrowIfCancellationRequested();
+            SheetReader.ReadAll(NextPage, settings.TwoSided, onSheet, cancel);
+            return true;
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(item);
+            Marshal.FinalReleaseComObject(device);
+        }
+
+        ScannedPage? NextPage()
+        {
             var bitmap = Translate(scannerId, () => TransferPage(item));
-            if (bitmap is null)
-            {
-                // The driver also says "empty" after every sheet, so only the second one in a row is real.
-                emptyInARow++;
-                if (pages == 0) throw new ScannerException(ScannerProblem.NoPaper);
-                if (emptyInARow == 2) return true;
-                continue;
-            }
-            emptyInARow = 0;
-            pages++;
-            onPage(SavePage(bitmap, settings, format, workFolder));
+            return bitmap is null ? null : SavePage(bitmap, settings, format, workFolder);
         }
     });
 
@@ -94,7 +92,7 @@ public sealed class WiaScanner : IScanner, IDisposable
         throw new ScannerException(ScannerProblem.NotConnected);
     }
 
-    static dynamic Prepare(string scannerId, ScanSettings settings)
+    static (object Device, object Item) Prepare(string scannerId, ScanSettings settings)
     {
         dynamic device = Connect(scannerId);
         device.Properties[SheetFeed].Value = settings.TwoSided ? Feeder | Duplex : Feeder;
@@ -126,7 +124,7 @@ public sealed class WiaScanner : IScanner, IDisposable
         item.Properties[Left].Value = (fullWidth - width) / 2;
         item.Properties[Brightness].Value = settings.Brightness;
         item.Properties[Contrast].Value = settings.Contrast;
-        return item;
+        return (device, item);
     }
 
     /// <summary>Returns the page as BMP bytes, or null when the driver says there is no more paper.</summary>

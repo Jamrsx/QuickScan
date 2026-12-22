@@ -16,9 +16,12 @@ public sealed class MainViewModelTests : IDisposable
         public Action? OnSaveProblem { get; set; }
         public Action? OnMessage { get; set; }
         public Task ShowMessageAsync(string title, string message) { OnMessage?.Invoke(); Messages.Add(message); return Task.CompletedTask; }
-        public Task<bool> ConfirmAsync(string title, string message, string confirmText) { Messages.Add(message); return Task.FromResult(Confirm); }
+        public async Task<bool> ConfirmAsync(string title, string message, string confirmText) { if (DuringQuestion is { } during) await during(); Messages.Add(message); return Confirm; }
         public Task<string?> AskNameAsync(ScanButton button) => Task.FromResult(Name);
         public Task<SaveChoice> AskSaveProblemAsync(Exception error) { OnSaveProblem?.Invoke(); return Task.FromResult(SaveChoices.Dequeue()); }
+        public CloseChoice Close { get; set; }
+        public Func<Task>? DuringQuestion { get; set; }
+        public async Task<CloseChoice> AskCloseAsync(int pages) { if (DuringQuestion is { } during) await during(); Messages.Add($"close {pages}"); return Close; }
         public string? PickFolder(string current) => Folder;
         public void Open(string path) { }
     }
@@ -160,12 +163,12 @@ public sealed class MainViewModelTests : IDisposable
         var main = await StartAsync();
         await main.NewCommand.ExecuteAsync(null);
         main.Editor!.Name = "LRV";
-        main.SaveEditorCommand.Execute(null);
+        await main.SaveEditorCommand.ExecuteAsync(null);
         Assert.Null(main.Editor);
         await main.DuplicateCommand.ExecuteAsync(main.Cards[0]);
         await main.EditCommand.ExecuteAsync(main.Cards[0]);
         main.Editor!.Name = "Changed";
-        main.SaveEditorCommand.Execute(null);
+        await main.SaveEditorCommand.ExecuteAsync(null);
         var stored = store.Load().Buttons;
         Assert.Equal(["Changed", "LRV copy"], stored.Select(b => b.Name));
         Assert.NotEqual(stored[0].Id, stored[1].Id);
@@ -270,14 +273,134 @@ public sealed class MainViewModelTests : IDisposable
     [Theory]
     [InlineData(CloseChoice.Save, true, 1)]
     [InlineData(CloseChoice.Discard, true, 0)]
-    public async Task Closing_WithUnsavedPages_SavesOrDiscards(CloseChoice choice, bool closes, int files)
+    [InlineData(CloseChoice.GoBack, false, 0)]
+    public async Task Closing_WithUnsavedPages_Asks(CloseChoice choice, bool closes, int files)
     {
         var main = await StartAsync(Button("all", ButtonType.AutoContinuous));
         scanner.Sheets = 2;
         await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
         await Wait(main, 2);
-        Assert.Equal(2, main.UnsavedPageCount);
-        Assert.Equal(closes, await main.CloseAsync(choice));
+        dialogs.Close = choice;
+        dialogs.DuringQuestion = () => Wait(main, 60);
+        Assert.False(main.CanCloseNow);
+        Assert.Equal(closes, await main.CloseAsync());
+        Assert.Equal(["close 2"], dialogs.Messages);
         Assert.Equal(files, Saved.Length);
+        Assert.Equal(closes, main.CanCloseNow);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Closing_DuringANormalScan_Asks(bool stop)
+    {
+        var main = await StartAsync(Button("a"));
+        scanner.Hold = new TaskCompletionSource();
+        scanner.Sheets = 1;
+        var scan = main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.False(main.CanCloseNow);
+        dialogs.Confirm = stop;
+        var close = main.CloseAsync();
+        scanner.Hold.SetResult();
+        Assert.Equal(stop, await close);
+        await scan;
+        Assert.Equal(stop ? 0 : 1, Saved.Length);
+    }
+
+    [Fact]
+    public async Task Closing_DuringAnIndividualSheet_WaitsUntilItIsSaved()
+    {
+        var main = await StartAsync(Button("auto", ButtonType.AutoIndividual));
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
+        scanner.Hold = new TaskCompletionSource();
+        scanner.Sheets = 1;
+        scanner.IgnoreCancel = true;
+        time.Advance(TimeSpan.FromSeconds(2));
+        var tick = main.TickAsync();
+        var close = main.CloseAsync();
+        Assert.False(close.IsCompleted);
+        scanner.Hold.SetResult();
+        Assert.True(await close);
+        await tick;
+        Assert.Single(Saved);
+    }
+
+    [Fact]
+    public async Task CancelQuestion_StopsTheCountdown()
+    {
+        var main = await StartAsync(Button("all", ButtonType.AutoContinuous));
+        scanner.Sheets = 2;
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
+        await Wait(main, 2);
+        dialogs.DuringQuestion = () => Wait(main, 60);
+        await main.CancelAutoCommand.ExecuteAsync(null);
+        Assert.Empty(Saved);
+        Assert.False(main.Cards[0].IsOn);
+    }
+
+    [Fact]
+    public async Task SettingsOfAButtonTurnedOnMeanwhile_CannotBeSaved()
+    {
+        var main = await StartAsync(Button("auto", ButtonType.AutoIndividual));
+        await main.EditCommand.ExecuteAsync(main.Cards[0]);
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
+        main.Editor!.Type = ButtonType.Normal;
+        await main.SaveEditorCommand.ExecuteAsync(null);
+        Assert.NotNull(main.Editor);
+        Assert.True(main.Cards[0].IsAuto);
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
+        await main.SaveEditorCommand.ExecuteAsync(null);
+        Assert.False(main.Cards[0].IsAuto);
+    }
+
+    [Fact]
+    public async Task UnreadableButtons_AreNeverOverwritten()
+    {
+        store.Save([Button("precious")]);
+        var file = folder.File(@"settings\buttons.json");
+        MainViewModel main;
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None)) main = await StartAsync();
+        Assert.Contains("couldn't be read", Assert.Single(dialogs.Messages));
+        await main.NewCommand.ExecuteAsync(null);
+        main.Editor!.Name = "new";
+        await main.SaveEditorCommand.ExecuteAsync(null);
+        Assert.Equal(["precious"], store.Load().Buttons.Select(b => b.Name));
+    }
+
+    [Fact]
+    public async Task ChosenFolder_IsRememberedForTheNextTry()
+    {
+        var letter = "ZYXWVUT".First(c => !Directory.Exists($@"{c}:\"));
+        Directory.CreateDirectory(Scans);
+        File.WriteAllText(Path.Combine(Scans, "lrv.pdf"), "old");
+        var main = await StartAsync(Button("lrv") with { Folder = $@"{letter}:\x", OnExists = ExistsAction.Replace });
+        scanner.Sheets = 1;
+        dialogs.Folder = Scans;
+        dialogs.SaveChoices.Enqueue(SaveChoice.OtherFolder);
+        dialogs.SaveChoices.Enqueue(SaveChoice.SaveCopy);
+        using (File.Open(Path.Combine(Scans, "lrv.pdf"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Equal(["lrv.pdf", "lrv_1.pdf"], Saved);
+    }
+
+    [Fact]
+    public async Task JamInANormalScan_SaysNothingWasSaved()
+    {
+        var main = await StartAsync(Button("a"));
+        (scanner.Sheets, scanner.FailAfterSheets, scanner.SheetsBeforeFailure) = (3, ScannerProblem.PaperJam, 1);
+        await main.ScanCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Contains("Nothing was saved", Assert.Single(dialogs.Messages));
+    }
+
+    [Fact]
+    public async Task Header_ShowsScanningDuringAutoScan()
+    {
+        var main = await StartAsync(Button("auto", ButtonType.AutoContinuous));
+        var seen = "";
+        scanner.AfterSheet = () => seen = main.StatusText;
+        scanner.Sheets = 1;
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
+        await Wait(main, 2);
+        Assert.Equal(("Scanning", "Ready"), (seen, main.StatusText));
     }
 }

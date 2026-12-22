@@ -16,6 +16,7 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
     string scannerId = "";
     DateOnly documentDate;
     DateTimeOffset nextTry, finishAt;
+    bool held;
 
     public AutoState State { get; private set; }
     public ScanButton? Active { get; private set; }
@@ -25,6 +26,17 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
     public ScannerProblem? Problem { get; private set; }
     public Exception? SaveError { get; private set; }
     public UnsavedScan? Unsaved { get; private set; }
+    /// <summary>While true, nothing is scanned or saved by itself. Used while the user answers a question.</summary>
+    public bool Held
+    {
+        get => held;
+        set
+        {
+            held = value;
+            // Give the user the full time again after a question.
+            if (!value && State == AutoState.FinishCountdown) Wait();
+        }
+    }
     public bool HasUnsavedPages => pages.Count > 0 || Unsaved is not null;
 
     public event Action? Changed;
@@ -116,14 +128,15 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
         if (!gate.Wait(0)) return;
         try
         {
-            if (State is not (AutoState.WaitingForPaper or AutoState.FinishCountdown)) return;
+            if (Held || State is not (AutoState.WaitingForPaper or AutoState.FinishCountdown)) return;
             var finishing = State == AutoState.FinishCountdown && Now >= finishAt;
             if (finishing || Now >= nextTry)
             {
                 // Before finishing, one more try picks up paper that was loaded at the last moment.
                 var before = pages.Count;
                 await ScanAsync();
-                if (finishing && State == AutoState.FinishCountdown && pages.Count == before) await SaveDocumentAsync();
+                if (finishing && State == AutoState.FinishCountdown && pages.Count == before
+                    && !Held && !stop.IsCancellationRequested) await SaveDocumentAsync();
             }
             if (State == AutoState.FinishCountdown)
             {
@@ -141,31 +154,24 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
     {
         var button = Active!;
         var resting = State;
-        var sidesPerSheet = button.Scan.TwoSided ? 2 : 1;
-        var sheet = new List<ScannedPage>();
         var work = ScanWork.NewFolder();
         var gotPages = false;
-        Directory.CreateDirectory(work);
         try
         {
-            await scanner.ScanAsync(scannerId, button.Scan, ScanWork.FormatFor(button), work, page =>
+            Directory.CreateDirectory(work);
+            await scanner.ScanAsync(scannerId, button.Scan, ScanWork.FormatFor(button), work, sheet =>
             {
                 if (!gotPages) Set(AutoState.Scanning);
                 gotPages = true;
-                if (Individual)
-                {
-                    sheet.Add(page);
-                    if (sheet.Count == sidesPerSheet) SaveSheet(sheet);
-                }
+                if (Individual) SaveSheet(sheet);
                 else
                 {
                     if (pages.Count == 0) documentDate = ScanWork.Today(time);
-                    pages.Add(page);
+                    pages.AddRange(sheet);
                     PageCount = pages.Count;
                     Changed?.Invoke();
                 }
             }, stop.Token);
-            if (sheet.Count > 0) SaveSheet(sheet);
             Rest();
         }
         catch (ScannerException e) when (e.Problem is ScannerProblem.NoPaper or ScannerProblem.Busy) { Rest(); }
@@ -180,10 +186,14 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
             SaveError = e;
             Set(AutoState.Paused);
         }
+        catch (Exception e)
+        {
+            // Trying again by itself would feed more paper into the same problem.
+            Problem = e is IOException or UnauthorizedAccessException ? ScannerProblem.CannotStore : ScannerProblem.Other;
+            Set(AutoState.Paused);
+        }
         finally
         {
-            // Whatever is left here is half a sheet from an interrupted scan.
-            if (Unsaved is null) UnsavedScan.Delete(sheet);
             UnsavedScan.DeleteIfEmpty(work);
         }
 
@@ -207,15 +217,14 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
         Set(pages.Count > 0 ? AutoState.FinishCountdown : AutoState.WaitingForPaper);
     }
 
-    void SaveSheet(List<ScannedPage> sheet)
+    void SaveSheet(IReadOnlyList<ScannedPage> sheet)
     {
         var button = Active!;
         var name = FileNamer.BaseName(button.FileName, button.InsertDate, ScanWork.Today(time));
         // Individual scans never replace a file, whatever the button says.
-        Unsaved = new UnsavedScan(saver, new SaveRequest(sheet.ToList(), button.Folder, name, button.FileType, ExistsAction.KeepBoth, '-'));
+        Unsaved = new UnsavedScan(saver, new SaveRequest(sheet, button.Folder, name, button.FileType, ExistsAction.KeepBoth, '-'));
         var result = Unsaved.Save();
         Unsaved = null;
-        sheet.Clear();
         PageCount++;
         Saved?.Invoke(result);
         Changed?.Invoke();

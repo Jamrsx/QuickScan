@@ -11,9 +11,10 @@ public class UnsavedScan(DocumentSaver saver, SaveRequest request)
 
     public SaveResult Save(string? otherFolder = null, bool asCopy = false)
     {
+        // Remember the folder, so another try after a second problem still uses it.
+        if (otherFolder is not null) request = request with { Folder = otherFolder };
         var result = saver.Save(request with
         {
-            Folder = otherFolder ?? request.Folder,
             OnExists = asCopy ? ExistsAction.KeepBoth : request.OnExists,
         });
         result = result with { Preview = MakePreview(request.Pages[0].ImagePath) };

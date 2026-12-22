@@ -15,14 +15,13 @@ public partial class MainWindow : FluentWindow
     const int TicksPerScannerCheck = 4;
 
     readonly MainViewModel main;
-    readonly WpfDialogs dialogs;
     readonly DispatcherTimer timer = new() { Interval = TickInterval };
     int ticks;
     bool readyToClose, asking;
 
     public MainWindow(MainViewModel main, WpfDialogs dialogs)
     {
-        (this.main, this.dialogs) = (main, dialogs);
+        this.main = main;
         SystemThemeWatcher.Watch(this);
         InitializeComponent();
         DataContext = main;
@@ -61,12 +60,12 @@ public partial class MainWindow : FluentWindow
     protected override async void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (readyToClose || main.UnsavedPageCount == 0) return;
+        if (readyToClose || main.CanCloseNow) return;
         e.Cancel = true;
         if (asking) return;
         asking = true;
-        readyToClose = await main.CloseAsync(await dialogs.AskCloseAsync(main.UnsavedPageCount));
-        asking = false;
+        try { readyToClose = await main.CloseAsync(); }
+        finally { asking = false; }
         if (readyToClose) _ = Dispatcher.BeginInvoke(Close);
     }
 }

@@ -20,7 +20,7 @@ static class AppScan
         try
         {
             await scanner.ScanAsync(found[0].Id, settings, format, args[1],
-                p => Console.WriteLine($"{timer.Elapsed.TotalSeconds:0.0}s {Path.GetFileName(p.ImagePath)} {new FileInfo(p.ImagePath).Length / 1024} KB"), default);
+                sheet => Console.WriteLine($"{timer.Elapsed.TotalSeconds:0.0}s sheet with {sheet.Count} page(s)"), default);
             Console.WriteLine($"{timer.Elapsed.TotalSeconds:0.0}s done");
         }
         catch (ScannerException e) { Console.WriteLine($"{timer.Elapsed.TotalSeconds:0.0}s {e.Problem} 0x{e.InnerException?.HResult:X8} {e.InnerException?.Message}"); }

@@ -104,6 +104,49 @@ public sealed class AutoScanControllerTests : IDisposable
         await first;
     }
 
+    [Theory]
+    [InlineData(ButtonType.AutoContinuous)]
+    [InlineData(ButtonType.AutoIndividual)]
+    public async Task FullDisk_PausesInsteadOfTryingForever(ButtonType type)
+    {
+        scanner.Crash = new IOException("disk full");
+        await TurnOn(type);
+        await Wait(10);
+        Assert.Equal((AutoState.Paused, ScannerProblem.CannotStore, 1), (auto.State, auto.Problem, scanner.Attempts));
+    }
+
+    [Fact]
+    public async Task Held_SavesNothing_AndRestartsTheCountdownAfterwards()
+    {
+        scanner.Sheets = 1;
+        await auto.TurnOnAsync("fake", Named);
+        await Wait(10);
+        auto.Held = true;
+        await Wait(30);
+        Assert.Empty(folder.Names());
+        auto.Held = false;
+        await Wait(9.5);
+        Assert.Empty(folder.Names());
+        await Wait(0.5);
+        Assert.Single(folder.Names());
+    }
+
+    [Fact]
+    public async Task CancelDuringTheLastPaperCheck_SavesNothing()
+    {
+        scanner.Sheets = 1;
+        await auto.TurnOnAsync("fake", Named with { StartWaitSeconds = 30, FinishWaitSeconds = 3 });
+        await Wait(30);
+        time.Advance(TimeSpan.FromSeconds(3));
+        scanner.Hold = new TaskCompletionSource();
+        var tick = auto.TickAsync();
+        var cancel = auto.CancelAsync();
+        scanner.Hold.SetResult();
+        await Task.WhenAll(tick, cancel);
+        Assert.Empty(folder.Names());
+        Assert.Equal(AutoState.Off, auto.State);
+    }
+
     // Continuous
 
     ScanButton Named => Button(ButtonType.AutoContinuous) with { FileName = "lrv", InsertDate = true };
