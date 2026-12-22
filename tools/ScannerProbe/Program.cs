@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 
 // Hardware check. Run: ScannerProbe watch [seconds] | poll [seconds] [every] | scan [--duplex]
+if (args.FirstOrDefault() == "app") { await AppScan.RunAsync(args); return; }
+
 var staThread = new Thread(() => Run(args));
 staThread.SetApartmentState(ApartmentState.STA);
 staThread.Start();
@@ -61,21 +63,25 @@ static void Run(string[] args)
 
     dynamic device = Connect();
     device.Properties["3088"].Value = args.Contains("--duplex") ? 5 : 1;
+    device.Properties["3096"].Value = int.Parse(args.FirstOrDefault(a => a.StartsWith("--pages="))?[8..] ?? "1");
     dynamic item = device.Items[1];
     item.Properties["6147"].Value = 100;
     item.Properties["6148"].Value = 100;
     var timer = System.Diagnostics.Stopwatch.StartNew();
+    var stops = 0;
     for (var page = 1; page <= 50; page++)
     {
         try
         {
             dynamic image = item.Transfer("{B96B3CAB-0728-11D3-9D7B-0000F81EF32E}");
+            stops = 0;
             Console.WriteLine($"{timer.Elapsed.TotalSeconds,5:0.0}s page {page}: {image.Width}x{image.Height} frames={image.FrameCount}");
         }
         catch (COMException e)
         {
-            Console.WriteLine($"{timer.Elapsed.TotalSeconds,5:0.0}s stop: 0x{e.HResult:X8} {e.Message}");
-            break;
+            Console.WriteLine($"{timer.Elapsed.TotalSeconds,5:0.0}s stop: 0x{e.HResult:X8}");
+            if (++stops == 2) break;
+            continue;
         }
     }
 }

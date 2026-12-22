@@ -1,6 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\QuickScan.App\QuickScan.App.csproj" />
+  </ItemGroup>
+
   <PropertyGroup>
+    <UseWPF>true</UseWPF>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
 

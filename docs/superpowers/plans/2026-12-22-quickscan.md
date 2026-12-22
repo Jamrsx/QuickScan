@@ -193,7 +193,7 @@ class ButtonStore(string folder) {
 
 ### Task 5: Normal and automatic scanning
 
-Requires a passing hardware check from Task 1.
+> **Changed after the hardware check, with the user's approval.** The drivers cannot report paper. `IsPaperLoadedAsync` and `StartCountdown` are gone. `ScanAsync` throws `NoPaper` for an empty feeder, and the controller calls it every `StartWaitSeconds`. The spec describes the behavior; it wins over the older start countdown steps below.
 
 **Files:** Create `IScanner.cs`, `ScanRunner.cs`, `AutoScanController.cs`; tests `FakeScanner.cs`, `ScanRunnerTests.cs`, `AutoScanControllerTests.cs`.
 

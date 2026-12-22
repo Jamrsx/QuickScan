@@ -113,11 +113,16 @@ The user picks a type when creating a button. Any number of each type can be cre
 What the user asked for:
 
 - An on/off switch on the button.
-- When paper is loaded, the app waits a set time, for example 2 seconds, then scans.
+- When paper is loaded, the app scans by itself. The user sets the time, for example 2 seconds.
+
+How it detects paper (approved by the user after the hardware check):
+
+- The scanner's drivers always report "paper loaded", so the app cannot see paper being loaded. Instead it tries to scan every few seconds. An empty feeder answers "no paper" in about 0.2 seconds and nothing is saved.
+- The set time is how often it tries. Scanning therefore starts within that time, not exactly after it.
 
 Builder's proposals:
 
-- The start wait can be 1 to 30 seconds and starts at 2. The card shows the countdown. Removing the paper cancels it.
+- The time between tries can be 1 to 30 seconds and starts at 2.
 - Only one auto button can be on at a time, and its card is clearly highlighted.
 - Every auto button is off when the app starts, so paper is never scanned unexpectedly. The button itself stays saved.
 - After a paper jam or save error, it pauses and shows the problem instead of trying again and again.
@@ -132,7 +137,7 @@ What the user asked for:
 
 Builder's proposals:
 
-- The finish wait can be 3 to 120 seconds and starts at 10. It counts from the last scanned page, and loading more paper resets it.
+- The finish wait can be 3 to 120 seconds and starts at 10. It counts from the last scanned page, and loading more paper resets it. The app tries once more before it saves, so paper loaded at the last moment is included.
 - The card shows the page count, the countdown, Finish and Cancel. Cancel asks before discarding pages.
 - File type is PDF or TIFF, because JPEG and PNG hold one page each.
 - With two-sided on, twenty sheets become 40 pages.
@@ -154,10 +159,6 @@ Builder's proposals:
 - It never replaces a file.
 - With two-sided on, the front and back of one sheet stay together in one PDF or TIFF. For JPEG and PNG, the back is saved as `12222026_p2.jpg`.
 - If a jam happens partway through a stack, the sheets already scanned are kept.
-
-### Open point
-
-- Whether the driver's "paper ready" signal (WIA Document Handling Status, FEED_READY) turns off when the feeder is empty. It has only been read as "ready" so far. Both auto types depend on it, so test it before building them. If it never changes, agree on another trigger with the user.
 
 ## Saved buttons
 

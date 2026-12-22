@@ -1,6 +1,12 @@
+using System.Windows.Media.Imaging;
+
 namespace QuickScan.Core;
 public record SaveRequest(IReadOnlyList<ScannedPage> Pages, string Folder, string BaseName, FileType Type, ExistsAction OnExists, char Separator = '_');
-public record SaveResult(IReadOnlyList<string> Files);
+public record SaveResult(IReadOnlyList<string> Files)
+{
+    /// <summary>A small picture of the first page.</summary>
+    public BitmapSource? Preview { get; init; }
+}
 /// <summary>The old file is open in another program, so it could not be replaced.</summary>
 public class TargetInUseException(string file, Exception inner) : Exception($"In use: {file}", inner) { public string File { get; } = file; }
 /// <summary>The folder's drive is missing, or the folder cannot be written to.</summary>
