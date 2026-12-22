@@ -1,0 +1,7 @@
+Download **QuickScan.exe** below and open it. There is nothing to install.
+
+- Needs Windows 10 or 11 (64-bit) and the scanner's own driver. Made for the Brother ADS-1100W on USB.
+- The app isn't signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+- Buttons are stored on each PC, so a new PC starts without any.
+
+Built with [.NET](https://github.com/dotnet/runtime), [WPF UI](https://github.com/lepoco/wpfui), [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) and [PDFsharp](https://github.com/empira/PDFsharp), all under the MIT license.

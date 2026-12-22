@@ -2,6 +2,10 @@
 
 A Windows app for scanning with your own buttons. Each button remembers its file name, type, folder and scan settings.
 
+## Download
+
+Get `QuickScan.exe` from the [latest release](https://github.com/Jamrsx/QuickScan/releases/latest) and open it. There is nothing to install.
+
 ## Button types
 
 | Type | Starts | Result |
@@ -29,6 +33,8 @@ Install the .NET 10 SDK, then run:
 ```
 
 The app is written to `dist\QuickScan.exe`. Run only the tests with `dotnet test tests/QuickScan.Tests`.
+
+To publish a release, push a version tag such as `v1.0.1`. GitHub then runs the tests, builds the app and publishes it.
 
 ## Where things are kept
 
