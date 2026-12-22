@@ -5,7 +5,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="PDFsharp" Version="6.5.1" />
+    <!-- 6.2.4 is the last MIT version. From 6.5 it is AGPL or paid, and needs a license key. -->
+    <PackageReference Include="PDFsharp" Version="[6.2.4]" />
   </ItemGroup>
 
 </Project>

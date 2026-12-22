@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-// Hardware check. Run: ScannerProbe watch [seconds] | ScannerProbe scan [--duplex]
+// Hardware check. Run: ScannerProbe watch [seconds] | poll [seconds] [every] | scan [--duplex]
 var staThread = new Thread(() => Run(args));
 staThread.SetApartmentState(ApartmentState.STA);
 staThread.Start();
@@ -32,6 +32,29 @@ static void Run(string[] args)
             if (line != last) Console.WriteLine($"{clock.Elapsed.TotalSeconds,5:0.0}s {line}");
             last = line;
             Thread.Sleep(500);
+        }
+        return;
+    }
+
+    if (args.FirstOrDefault() == "poll")
+    {
+        // Uses a scan attempt as the paper sensor: an empty feeder answers 0x80210003.
+        var total = int.Parse(args[1]);
+        var every = int.Parse(args[2]);
+        dynamic d = Connect();
+        d.Properties["3088"].Value = 1;
+        dynamic it = d.Items[1];
+        it.Properties["6147"].Value = 100;
+        it.Properties["6148"].Value = 100;
+        var run = System.Diagnostics.Stopwatch.StartNew();
+        while (run.Elapsed.TotalSeconds < total)
+        {
+            var started = run.Elapsed.TotalSeconds;
+            string result;
+            try { dynamic image = it.Transfer("{B96B3CAB-0728-11D3-9D7B-0000F81EF32E}"); result = $"PAGE {image.Width}x{image.Height}"; }
+            catch (COMException e) { result = $"0x{e.HResult:X8}"; }
+            Console.WriteLine($"{started,5:0.0}s {result} took {run.Elapsed.TotalSeconds - started:0.00}s");
+            if (!result.StartsWith("PAGE")) Thread.Sleep(every * 1000);
         }
         return;
     }

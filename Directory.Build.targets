@@ -1,0 +1,6 @@
+<Project>
+  <!-- WPF projects leave out System.IO, and remove it if Directory.Build.props adds it. -->
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+</Project>
