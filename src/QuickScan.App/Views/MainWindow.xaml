@@ -4,7 +4,7 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:views="clr-namespace:QuickScan.App.Views"
                  Title="QuickScan" Icon="/Assets/app.ico"
-                 Width="1040" Height="700" MinWidth="560" MinHeight="480"
+                 Width="1040" Height="700" MinWidth="660" MinHeight="480"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
     <ui:FluentWindow.Resources>
@@ -36,6 +36,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
@@ -49,7 +50,24 @@
             </ui:TitleBar.Icon>
         </ui:TitleBar>
 
-        <Border Grid.Row="1" Margin="24,8,24,0" Padding="16,12" CornerRadius="8" BorderThickness="1"
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="24,8,24,4" Padding="16,10" CornerRadius="8" BorderThickness="1"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                Visibility="{Binding NewVersion, Converter={StaticResource ShowWhen}}">
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Appearance="Primary" Content="Update now" Command="{Binding UpdateNowCommand}" />
+                <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite">
+                        <Run Text="Update available: version" /> <Run Text="{Binding NewVersion, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.75"
+                               Text="Your buttons are kept. If you don't update now, it installs the next time you open QuickScan." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="2" Margin="24,8,24,0" Padding="16,12" CornerRadius="8" BorderThickness="1"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
             <DockPanel>
@@ -82,20 +100,7 @@
             </DockPanel>
         </Border>
 
-        <DockPanel Grid.Row="2">
-            <Border DockPanel.Dock="Top" Margin="24,12,24,0" Padding="16,10" CornerRadius="8" BorderThickness="1"
-                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    Visibility="{Binding NewVersion, Converter={StaticResource ShowWhen}}">
-                <DockPanel>
-                    <ui:Button DockPanel.Dock="Right" Margin="12,0,0,0" Appearance="Primary" Content="Update now" Command="{Binding UpdateNowCommand}" />
-                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                               AutomationProperties.LiveSetting="Polite">
-                        <Run Text="Version" /> <Run Text="{Binding NewVersion, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="is ready. Update now, or it installs the next time you open QuickScan." />
-                    </TextBlock>
-                </DockPanel>
-            </Border>
-
+        <DockPanel Grid.Row="3">
             <Border DockPanel.Dock="Bottom" Margin="24,0,24,20" Padding="12" CornerRadius="8" BorderThickness="1"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
@@ -163,7 +168,7 @@
             </views:SmoothScrollViewer>
         </DockPanel>
 
-        <Border x:Name="EditorPanel" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="380" Margin="0,8,0,0"
+        <Border x:Name="EditorPanel" Grid.Row="2" Grid.RowSpan="2" Grid.Column="1" Width="380" Margin="0,8,0,0"
                 BorderThickness="1,1,0,0" CornerRadius="8,0,0,0"
                 Background="{DynamicResource LayerFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
@@ -174,6 +179,6 @@
             <views:ButtonEditor />
         </Border>
 
-        <ui:ContentDialogHost x:Name="DialogHost" Grid.RowSpan="3" Grid.ColumnSpan="2" />
+        <ui:ContentDialogHost x:Name="DialogHost" Grid.RowSpan="4" Grid.ColumnSpan="2" />
     </Grid>
 </ui:FluentWindow>

@@ -15,7 +15,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>QuickScan</AssemblyName>
     <RootNamespace>QuickScan.App</RootNamespace>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <UpdateFeed>https://github.com/Jamrsx/QuickScan</UpdateFeed>
     <StartupObject>QuickScan.App.Program</StartupObject>
     <Product>QuickScan</Product>
