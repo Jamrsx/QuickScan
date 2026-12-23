@@ -1,4 +1,4 @@
-# Pushing a tag such as v1.0.0 runs the tests, builds QuickScan.exe and publishes it as a release.
+# Pushing a tag such as v1.0.0 runs the tests, builds the installer and publishes it. Installed copies then update themselves.
 name: Release
 on:
   push:
@@ -18,11 +18,14 @@ jobs:
           dotnet-version: 10.0.x
       - name: Test and package
         shell: pwsh
-        run: ./publish.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
+        run: ./publish.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v') -Delta
       - name: Publish the release
         shell: pwsh
         env:
+          VPK_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ github.token }}
+          DOTNET_ROLL_FORWARD: Major
         run: |
-          gh release create $env:GITHUB_REF_NAME dist/QuickScan.exe --verify-tag --title "QuickScan $env:GITHUB_REF_NAME" --notes-file .github/release-notes.md
+          dotnet vpk upload github --outputDir dist --repoUrl https://github.com/${{ github.repository }} --publish --releaseName "QuickScan $env:GITHUB_REF_NAME" --tag $env:GITHUB_REF_NAME
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          gh release edit $env:GITHUB_REF_NAME --repo ${{ github.repository }} --notes-file .github/release-notes.md

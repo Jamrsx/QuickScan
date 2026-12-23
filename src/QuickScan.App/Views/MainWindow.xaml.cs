@@ -22,8 +22,11 @@ public partial class MainWindow : FluentWindow
     public MainWindow(MainViewModel main, WpfDialogs dialogs)
     {
         this.main = main;
-        SystemThemeWatcher.Watch(this);
+        // Windows 10 has no Mica background. Without this the window could end up with no background at all.
+        var backdrop = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) ? WindowBackdropType.Mica : WindowBackdropType.None;
+        SystemThemeWatcher.Watch(this, backdrop);
         InitializeComponent();
+        WindowBackdropType = backdrop;
         DataContext = main;
         ButtonCards.Collection = main.Cards;
         dialogs.Host = DialogHost;

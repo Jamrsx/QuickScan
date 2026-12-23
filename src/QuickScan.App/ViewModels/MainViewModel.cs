@@ -14,6 +14,7 @@ public partial class MainViewModel : ObservableObject
     readonly ButtonStore store;
     readonly TimeProvider time;
     readonly IDialogs dialogs;
+    readonly IUpdater? updater;
     readonly ScanRunner runner;
     readonly AutoScanController auto;
     readonly SynchronizationContext? ui = SynchronizationContext.Current;
@@ -23,9 +24,9 @@ public partial class MainViewModel : ObservableObject
     TaskCompletionSource? scanEnded;
     bool refreshing, solvingAutoSave, closing, buttonsLoaded;
 
-    public MainViewModel(IScanner scanner, ButtonStore store, DocumentSaver saver, TimeProvider time, IDialogs dialogs)
+    public MainViewModel(IScanner scanner, ButtonStore store, DocumentSaver saver, TimeProvider time, IDialogs dialogs, IUpdater? updater = null)
     {
-        (this.scanner, this.store, this.time, this.dialogs) = (scanner, store, time, dialogs);
+        (this.scanner, this.store, this.time, this.dialogs, this.updater) = (scanner, store, time, dialogs, updater);
         runner = new ScanRunner(scanner, saver, time);
         auto = new AutoScanController(scanner, saver, time);
         auto.Changed += () => OnUi(ShowAuto);
@@ -97,6 +98,7 @@ public partial class MainViewModel : ObservableObject
         await auto.TickAsync();
         ShowAuto();
         await SolveAutoSaveProblemAsync();
+        _ = CheckForUpdateAsync();
     }
 
     // Normal scans

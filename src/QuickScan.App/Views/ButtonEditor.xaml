@@ -1,6 +1,7 @@
 <UserControl x:Class="QuickScan.App.Views.ButtonEditor"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:QuickScan.App.Views"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <UserControl.Resources>
         <Style x:Key="Label" TargetType="TextBlock">
@@ -53,8 +54,8 @@
             </StackPanel>
         </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,0,20,20">
-            <StackPanel DataContext="{Binding Editor}">
+        <views:SmoothScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="20,0,20,20" DataContext="{Binding Editor}">
                 <TextBlock Style="{StaticResource Label}" Margin="0,8,0,6" Text="Type" />
                 <ComboBox ItemsSource="{Binding Types}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Type}" AutomationProperties.Name="Type" />
                 <TextBlock Style="{StaticResource Note}" Text="{Binding TypeHelp}" />
@@ -106,8 +107,8 @@
 
                 <StackPanel Visibility="{Binding ShowExistsChoice, Converter={StaticResource ShowWhen}}">
                     <TextBlock Style="{StaticResource Label}" Text="If the file name already exists" />
-                    <RadioButton Margin="-11,0,0,0" x:Name="KeepBothChoice" GroupName="Exists" Content="Keep both (adds _1, _2)" IsChecked="{Binding Replace, Converter={StaticResource Not}}" />
-                    <RadioButton Margin="-11,0,0,0" GroupName="Exists" Content="Replace the old file" IsChecked="{Binding Replace}" />
+                    <RadioButton x:Name="KeepBothChoice" GroupName="Exists" Content="Keep both (adds __1, __2)" IsChecked="{Binding Replace, Converter={StaticResource Not}}" />
+                    <RadioButton GroupName="Exists" Content="Replace the old file" IsChecked="{Binding Replace}" />
                 </StackPanel>
                 <TextBlock Style="{StaticResource Note}" Text="{Binding ConflictWarning}" Opacity="1" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                            Visibility="{Binding ConflictWarning, Converter={StaticResource ShowWhen}}" />
@@ -116,13 +117,13 @@
                     <TextBlock Style="{StaticResource Label}">
                         <Run Text="Check for paper every" /> <Run Text="{Binding StartWait, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="seconds" />
                     </TextBlock>
-                    <Slider Minimum="1" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5" Value="{Binding StartWait}" AutomationProperties.Name="Seconds between paper checks" />
+                    <Slider Minimum="1" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="1" Value="{Binding StartWait}" AutomationProperties.Name="Seconds between paper checks" />
                 </StackPanel>
                 <StackPanel Visibility="{Binding ShowFinishWait, Converter={StaticResource ShowWhen}}">
                     <TextBlock Style="{StaticResource Label}">
                         <Run Text="Save after" /> <Run Text="{Binding FinishWait, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="seconds without paper" />
                     </TextBlock>
-                    <Slider Minimum="3" Maximum="120" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Value="{Binding FinishWait}" AutomationProperties.Name="Seconds without paper before saving" />
+                    <Slider Minimum="5" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="5" Value="{Binding FinishWait}" AutomationProperties.Name="Seconds without paper before saving" />
                 </StackPanel>
 
                 <TextBlock Margin="0,28,0,0" Text="Scan quality" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
@@ -136,12 +137,12 @@
                 <TextBlock Style="{StaticResource Label}">
                     <Run Text="Brightness" /> <Run Text="{Binding Brightness, Mode=OneWay}" FontWeight="SemiBold" />
                 </TextBlock>
-                <Slider Minimum="-50" Maximum="50" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Value="{Binding Brightness}" AutomationProperties.Name="Brightness" />
+                <Slider Minimum="-50" Maximum="50" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="5" Value="{Binding Brightness}" AutomationProperties.Name="Brightness" />
                 <TextBlock Style="{StaticResource Label}">
                     <Run Text="Contrast" /> <Run Text="{Binding Contrast, Mode=OneWay}" FontWeight="SemiBold" />
                 </TextBlock>
-                <Slider Minimum="-50" Maximum="50" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Value="{Binding Contrast}" AutomationProperties.Name="Contrast" />
+                <Slider Minimum="-50" Maximum="50" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="5" Value="{Binding Contrast}" AutomationProperties.Name="Contrast" />
             </StackPanel>
-        </ScrollViewer>
+        </views:SmoothScrollViewer>
     </DockPanel>
 </UserControl>

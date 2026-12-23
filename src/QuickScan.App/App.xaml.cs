@@ -34,12 +34,14 @@ public partial class App : Application
         }
 
         DispatcherUnhandledException += OnUnhandledException;
+        var updater = new VelopackUpdater();
+        updater.InstallWaitingVersion(e.Args);
         ApplicationThemeManager.ApplySystemTheme();
         DeleteAbandonedPages();
 
         scanner = new WiaScanner();
         var dialogs = new WpfDialogs();
-        var main = new MainViewModel(scanner, new ButtonStore(DataFolder), new DocumentSaver(), TimeProvider.System, dialogs);
+        var main = new MainViewModel(scanner, new ButtonStore(DataFolder), new DocumentSaver(), TimeProvider.System, dialogs, updater);
         var window = new MainWindow(main, dialogs);
         MainWindow = window;
         SessionEnding += (_, ending) =>

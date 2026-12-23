@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
 
@@ -14,11 +15,17 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>QuickScan</AssemblyName>
     <RootNamespace>QuickScan.App</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
+    <UpdateFeed>https://github.com/Jamrsx/QuickScan</UpdateFeed>
+    <StartupObject>QuickScan.App.Program</StartupObject>
     <Product>QuickScan</Product>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="UpdateFeed" Value="$(UpdateFeed)" />
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />

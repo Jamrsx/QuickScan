@@ -43,7 +43,7 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <ui:TitleBar Grid.ColumnSpan="2" Title="QuickScan">
+        <ui:TitleBar Grid.ColumnSpan="2" Title="{Binding AppTitle}">
             <ui:TitleBar.Icon>
                 <ui:ImageIcon Source="/Assets/app.ico" />
             </ui:TitleBar.Icon>
@@ -83,6 +83,19 @@
         </Border>
 
         <DockPanel Grid.Row="2">
+            <Border DockPanel.Dock="Top" Margin="24,12,24,0" Padding="16,10" CornerRadius="8" BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Visibility="{Binding NewVersion, Converter={StaticResource ShowWhen}}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Margin="12,0,0,0" Appearance="Primary" Content="Update now" Command="{Binding UpdateNowCommand}" />
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               AutomationProperties.LiveSetting="Polite">
+                        <Run Text="Version" /> <Run Text="{Binding NewVersion, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="is ready. Update now, or it installs the next time you open QuickScan." />
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+
             <Border DockPanel.Dock="Bottom" Margin="24,0,24,20" Padding="12" CornerRadius="8" BorderThickness="1"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
@@ -108,8 +121,8 @@
                 </DockPanel>
             </Border>
 
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,20,12,12">
-                <ItemsControl x:Name="CardList" Focusable="False">
+            <views:SmoothScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl Margin="24,20,12,12" x:Name="CardList" Focusable="False">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
@@ -147,7 +160,7 @@
                         </views:CardTemplateSelector>
                     </ItemsControl.ItemTemplateSelector>
                 </ItemsControl>
-            </ScrollViewer>
+            </views:SmoothScrollViewer>
         </DockPanel>
 
         <Border x:Name="EditorPanel" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="380" Margin="0,8,0,0"
