@@ -34,6 +34,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     public ActivationViewModel? Activation { get; init; }
+    public ThemeViewModel? Theme { get; init; }
     public ObservableCollection<ButtonCardViewModel> Cards { get; } = [];
 
     [ObservableProperty]

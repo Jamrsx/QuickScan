@@ -67,10 +67,25 @@
             </DockPanel>
         </Border>
 
-        <Border Grid.Row="2" Margin="24,8,24,0" Padding="16,12" CornerRadius="8" BorderThickness="1"
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Margin="24,8,24,0" Padding="16,12" CornerRadius="8" BorderThickness="1"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
             <DockPanel>
+                <ui:Button DockPanel.Dock="Right" Margin="12,-4,-8,-4" Appearance="Transparent" Command="{Binding Theme.SwitchCommand}"
+                           ToolTip="{Binding Theme.SwitchText}" AutomationProperties.Name="{Binding Theme.SwitchText}">
+                    <ui:SymbolIcon FontSize="20">
+                        <ui:SymbolIcon.Style>
+                            <Style TargetType="ui:SymbolIcon">
+                                <Setter Property="Symbol" Value="WeatherMoon24" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Theme.IsDark}" Value="True">
+                                        <Setter Property="Symbol" Value="WeatherSunny24" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:SymbolIcon.Style>
+                    </ui:SymbolIcon>
+                </ui:Button>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse Width="9" Height="9" Margin="0,1,8,0">
                         <Ellipse.Style>
@@ -168,7 +183,7 @@
             </views:SmoothScrollViewer>
         </DockPanel>
 
-        <Border x:Name="EditorPanel" Grid.Row="2" Grid.RowSpan="2" Grid.Column="1" Width="380" Margin="0,8,0,0"
+        <Border x:Name="EditorPanel" Grid.Row="3" Grid.Column="1" Width="380" Margin="0,8,0,0"
                 BorderThickness="1,1,0,0" CornerRadius="8,0,0,0"
                 Background="{DynamicResource LayerFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"

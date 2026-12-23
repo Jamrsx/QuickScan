@@ -14,6 +14,10 @@ public partial class MainWindow : FluentWindow
     static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(500);
     const int TicksPerScannerCheck = 4;
 
+    /// <summary>Windows 10 has no Mica background. Without this the window could end up with no background at all.</summary>
+    public static WindowBackdropType Backdrop { get; } =
+        OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) ? WindowBackdropType.Mica : WindowBackdropType.None;
+
     readonly MainViewModel main;
     readonly DispatcherTimer timer = new() { Interval = TickInterval };
     int ticks;
@@ -22,11 +26,10 @@ public partial class MainWindow : FluentWindow
     public MainWindow(MainViewModel main, WpfDialogs dialogs)
     {
         this.main = main;
-        // Windows 10 has no Mica background. Without this the window could end up with no background at all.
-        var backdrop = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) ? WindowBackdropType.Mica : WindowBackdropType.None;
-        SystemThemeWatcher.Watch(this, backdrop);
+        if (main.Theme?.Chosen is null) SystemThemeWatcher.Watch(this, Backdrop);
+        ApplicationThemeManager.Changed += (_, _) => main.Theme?.Refresh();
         InitializeComponent();
-        WindowBackdropType = backdrop;
+        WindowBackdropType = Backdrop;
         DataContext = main;
         ButtonCards.Collection = main.Cards;
         dialogs.Host = DialogHost;

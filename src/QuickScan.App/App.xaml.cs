@@ -36,7 +36,9 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandledException;
         var updater = new VelopackUpdater();
         updater.InstallWaitingVersion(e.Args);
-        ApplicationThemeManager.ApplySystemTheme();
+        var theme = new ThemeViewModel(DataFolder, () => ApplicationThemeManager.GetAppTheme() == ApplicationTheme.Dark, ShowTheme);
+        if (theme.Chosen is { } dark) ShowTheme(dark);
+        else ApplicationThemeManager.ApplySystemTheme();
         DeleteAbandonedPages();
 
         scanner = new WiaScanner();
@@ -44,6 +46,7 @@ public partial class App : Application
         var main = new MainViewModel(scanner, new ButtonStore(DataFolder), new DocumentSaver(), TimeProvider.System, dialogs, updater)
         {
             Activation = new ActivationViewModel(new Activation(DataFolder)),
+            Theme = theme,
         };
         var window = new MainWindow(main, dialogs);
         MainWindow = window;
@@ -62,6 +65,13 @@ public partial class App : Application
     {
         scanner?.Dispose();
         base.OnExit(e);
+    }
+
+    static void ShowTheme(bool dark)
+    {
+        // From now on the user's choice counts, not Windows'.
+        if (Current.MainWindow is { IsLoaded: true } window) SystemThemeWatcher.UnWatch(window);
+        ApplicationThemeManager.Apply(dark ? ApplicationTheme.Dark : ApplicationTheme.Light, Views.MainWindow.Backdrop);
     }
 
     static void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
