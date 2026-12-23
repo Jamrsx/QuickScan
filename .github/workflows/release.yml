@@ -1,7 +1,8 @@
-# Pushing a tag such as v1.0.0 runs the tests, builds the installer and publishes it. Installed copies then update themselves.
+# Every push is tested and packaged. Pushing a tag such as v1.0.0 runs the tests, builds the installer and publishes it. Installed copies then update themselves.
 name: Release
 on:
   push:
+    branches: ['**']
     tags: ['v*.*.*']
 
 permissions:
@@ -18,8 +19,17 @@ jobs:
           dotnet-version: 10.0.x
       - name: Test and package
         shell: pwsh
-        run: ./publish.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v') -Delta
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.1' }
+          try { ./publish.ps1 -Version $version -Delta *>&1 | Tee-Object -Variable log }
+          catch {
+            # Show the reason on the run's page. The full log is only visible after signing in.
+            $lines = @($log | ForEach-Object { "$_" } | Where-Object { $_ -match 'error|\[FAIL\]|Failed|Assert|Expected|Actual|Exception|ERR|FTL' } | Select-Object -First 40) + "$_"
+            Write-Output "::error::$(($lines -join "`n").Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
+            exit 1
+          }
       - name: Publish the release
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           VPK_TOKEN: ${{ github.token }}
