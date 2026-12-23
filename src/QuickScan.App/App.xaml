@@ -13,6 +13,7 @@
             <views:ShowWhenConverter x:Key="HideWhen" Inverted="True" />
             <views:NotConverter x:Key="Not" />
             <views:ColorKeyConverter x:Key="ColorKey" />
+            <views:IconColorConverter x:Key="IconColor" />
             <views:IconKeyConverter x:Key="IconKey" />
         </ResourceDictionary>
     </Application.Resources>

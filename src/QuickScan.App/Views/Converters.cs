@@ -25,9 +25,17 @@ public sealed class ColorKeyConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        var hex = Appearance.Colors.GetValueOrDefault(value as string ?? "", Appearance.Colors["Blue"]);
-        return new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        return new SolidColorBrush((Color)ColorConverter.ConvertFromString(Appearance.Hex(value as string)));
     }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+/// <summary>The icon's own color on a button of the given color.</summary>
+public sealed class IconColorConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Appearance.NeedsDarkIcon(value as string) ? Brushes.Black : Brushes.White;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }

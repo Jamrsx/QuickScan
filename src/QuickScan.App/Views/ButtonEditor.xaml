@@ -54,8 +54,8 @@
             </StackPanel>
         </Border>
 
-        <views:SmoothScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="20,0,20,20" DataContext="{Binding Editor}">
+        <views:SmoothScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Editor}">
+            <StackPanel Margin="20,0,20,20">
                 <TextBlock Style="{StaticResource Label}" Margin="0,8,0,6" Text="Type" />
                 <ComboBox ItemsSource="{Binding Types}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Type}" AutomationProperties.Name="Type" />
                 <TextBlock Style="{StaticResource Note}" Text="{Binding TypeHelp}" />
@@ -64,7 +64,7 @@
                 <ui:TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" PlaceholderText="LRV" AutomationProperties.Name="Button name" />
 
                 <TextBlock Style="{StaticResource Label}" Text="Color" />
-                <ListBox ItemsSource="{Binding ColorKeys}" SelectedItem="{Binding ColorKey}" ItemsPanel="{StaticResource Wrap}" ItemContainerStyle="{StaticResource Swatch}"
+                <ListBox ItemsSource="{Binding ColorKeys}" SelectedItem="{Binding ColorPicker.Preset}" ItemsPanel="{StaticResource Wrap}" ItemContainerStyle="{StaticResource Swatch}"
                          Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Color">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
@@ -73,8 +73,29 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
+                <Expander Margin="0,2,0,8" Header="Pick any color" DataContext="{Binding ColorPicker}" IsExpanded="{Binding IsCustom, Mode=OneTime}">
+                    <StackPanel>
+                        <DockPanel>
+                            <views:ColorWheel Width="160" Height="160" Hue="{Binding Hue}" Saturation="{Binding Saturation}" Brightness="{Binding Brightness}"
+                                              AutomationProperties.Name="Color wheel" AutomationProperties.HelpText="Left and right change the color. Up and down change how strong it is." />
+                            <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                                <Border Width="56" Height="56" CornerRadius="8" HorizontalAlignment="Left" Background="{Binding Key, Converter={StaticResource ColorKey}}">
+                                    <ui:SymbolIcon FontSize="30" Foreground="{Binding Key, Converter={StaticResource IconColor}}"
+                                                   Symbol="{Binding DataContext.IconKey, RelativeSource={RelativeSource AncestorType=views:SmoothScrollViewer}, Converter={StaticResource IconKey}}" />
+                                </Border>
+                                <TextBlock Style="{StaticResource Label}" Margin="0,12,0,6" Text="Color code" />
+                                <ui:TextBox Text="{Binding HexText, UpdateSourceTrigger=PropertyChanged}" MaxLength="9" ClearButtonEnabled="False" AutomationProperties.Name="Color code" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding HexError}" Opacity="1" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                   Visibility="{Binding HexError, Converter={StaticResource ShowWhen}}" />
+                        <TextBlock Style="{StaticResource Label}" Margin="0,12,0,6" Text="Dark to bright" />
+                        <Slider Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding Brightness}" AutomationProperties.Name="Dark to bright" />
+                    </StackPanel>
+                </Expander>
+
                 <TextBlock Style="{StaticResource Label}" Margin="0,8,0,6" Text="Icon" />
-                <ListBox ItemsSource="{Binding IconKeys}" SelectedItem="{Binding IconKey}" ItemsPanel="{StaticResource Wrap}" ItemContainerStyle="{StaticResource Swatch}"
+                <ListBox x:Name="IconList" ItemsSource="{Binding ShownIcons}" SelectedItem="{Binding SelectedIcon}" ItemsPanel="{StaticResource Wrap}" ItemContainerStyle="{StaticResource Swatch}"
                          Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Icon">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
@@ -85,7 +106,9 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <TextBlock Style="{StaticResource Label}" Margin="0,8,0,6" Text="File name" />
+                <ui:Button Content="{Binding ShowIconsText}" Click="OnShowIconsClick" />
+
+                <TextBlock Style="{StaticResource Label}" Text="File name" />
                 <ui:TextBox Text="{Binding FileName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="File name" />
                 <CheckBox Margin="-11,4,0,0" Content="Insert date in file name" IsChecked="{Binding InsertDate}" />
                 <TextBlock Style="{StaticResource Note}" Visibility="{Binding Preview, Converter={StaticResource ShowWhen}}">

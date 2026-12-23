@@ -23,7 +23,7 @@
                 <StackPanel Margin="16,14,16,14">
                     <Border Width="40" Height="40" CornerRadius="8" HorizontalAlignment="Left"
                             Background="{Binding ColorKey, Converter={StaticResource ColorKey}}">
-                        <ui:SymbolIcon Symbol="{Binding IconKey, Converter={StaticResource IconKey}}" FontSize="22" Foreground="White" />
+                        <ui:SymbolIcon Symbol="{Binding IconKey, Converter={StaticResource IconKey}}" FontSize="22" Foreground="{Binding ColorKey, Converter={StaticResource IconColor}}" />
                     </Border>
                     <TextBlock Margin="0,14,0,0" Text="{Binding Name}" FontSize="18" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" ToolTip="{Binding Name}" />

@@ -10,6 +10,8 @@ public partial class ButtonEditorViewModel : ObservableObject
 {
     static readonly int[] OfferedResolutions = [100, 150, 200, 300, 400, 600];
 
+    const int FirstIcons = 16;
+
     readonly ScanButton original;
     readonly IReadOnlyList<ScanButton> others;
     readonly TimeProvider time;
@@ -23,7 +25,8 @@ public partial class ButtonEditorViewModel : ObservableObject
         IsNew = isNew;
         applying = true;
         (Type, Name, FileName, InsertDate, AskName) = (button.Type, button.Name, button.FileName, button.InsertDate, button.AskName);
-        (ColorKey, IconKey, Folder, Replace) = (button.ColorKey, button.IconKey, button.Folder, button.OnExists == ExistsAction.Replace);
+        ColorPicker = new ColorPickerViewModel(button.ColorKey);
+        (IconKey, Folder, Replace) = (button.IconKey, button.Folder, button.OnExists == ExistsAction.Replace);
         (Dpi, Color, Paper, TwoSided) = (button.Scan.Dpi, button.Scan.Color, button.Scan.Paper, button.Scan.TwoSided);
         (Brightness, Contrast) = (button.Scan.Brightness, button.Scan.Contrast);
         (StartWait, FinishWait) = (button.StartWaitSeconds, button.FinishWaitSeconds);
@@ -50,8 +53,14 @@ public partial class ButtonEditorViewModel : ObservableObject
     [ObservableProperty] public partial string FileName { get; set; } = "";
     [ObservableProperty] public partial bool InsertDate { get; set; }
     [ObservableProperty] public partial bool AskName { get; set; }
-    [ObservableProperty] public partial string ColorKey { get; set; } = "";
-    [ObservableProperty] public partial string IconKey { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedIcon))]
+    public partial string IconKey { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownIcons), nameof(SelectedIcon), nameof(ShowIconsText))]
+    public partial bool ShowAllIcons { get; set; }
+
     [ObservableProperty] public partial IReadOnlyList<Option<FileType>> FileTypes { get; private set; } = [];
     [ObservableProperty] public partial FileType FileType { get; set; }
     [ObservableProperty] public partial string Folder { get; set; } = "";
@@ -82,7 +91,16 @@ public partial class ButtonEditorViewModel : ObservableObject
         [new(PaperSize.A4, "A4"), new(PaperSize.Letter, "Letter"), new(PaperSize.Legal, "Legal")];
 
     public IReadOnlyList<string> ColorKeys { get; } = Appearance.ColorKeys;
-    public IReadOnlyList<string> IconKeys { get; } = Appearance.IconKeys;
+    public ColorPickerViewModel ColorPicker { get; }
+
+    /// <summary>The first icons, plus the button's own if it's a later one.</summary>
+    public IReadOnlyList<string> ShownIcons => ShowAllIcons ? Appearance.IconKeys
+        : Appearance.IconKeys.Where((key, i) => i < FirstIcons || key == original.IconKey || key == IconKey).ToList();
+
+    public string ShowIconsText => ShowAllIcons ? "Show fewer icons" : $"Show all {Appearance.IconKeys.Count} icons";
+
+    /// <summary>The list sets null while its items are replaced, which must not lose the icon.</summary>
+    public string? SelectedIcon { get => IconKey; set { if (value is not null) IconKey = value; } }
 
     public bool ShowAskName => Type == ButtonType.Normal;
     public bool ShowStartWait => Type != ButtonType.Normal;
@@ -117,7 +135,7 @@ public partial class ButtonEditorViewModel : ObservableObject
     {
         Type = Type,
         Name = Name.Trim(),
-        ColorKey = ColorKey,
+        ColorKey = ColorPicker.Key,
         IconKey = IconKey,
         FileName = FileName,
         InsertDate = InsertDate,
