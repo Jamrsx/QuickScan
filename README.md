@@ -6,6 +6,7 @@ A Windows app for scanning with your own buttons. Each button remembers its file
 
 Get `QuickScan-win-Setup.exe` from the [latest release](https://github.com/Jamrsx/QuickScan/releases/latest) and open it. It installs QuickScan for the current user, with shortcuts on the desktop and in the Start menu. No administrator rights are needed.
 
+- **Activation:** QuickScan asks for an activation key the first time it opens on a PC.
 - **Updates:** QuickScan checks this repository's releases every 4 hours while it's open. It downloads a new version by itself, then offers **Update now**. Otherwise it installs the next time you open QuickScan.
 - **Uninstall:** Windows Settings > Apps > Installed apps > QuickScan. Scans are kept, and so are your buttons, in case you install it again.
 

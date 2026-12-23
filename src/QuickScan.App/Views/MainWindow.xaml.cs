@@ -32,9 +32,11 @@ public partial class MainWindow : FluentWindow
         dialogs.Host = DialogHost;
         main.PropertyChanged += OnMainChanged;
         timer.Tick += OnTick;
+        Loading.Finished += (_, _) => ActivationPage.FocusKey();
         Loaded += async (_, _) =>
         {
             timer.Start();
+            if (main.Activation is { } activation) await activation.CheckAsync();
             await main.InitializeAsync();
         };
     }

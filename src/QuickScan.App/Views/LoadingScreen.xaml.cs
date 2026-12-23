@@ -8,8 +8,10 @@ namespace QuickScan.App.Views;
 /// <summary>Covers the window while the app starts: the emblem appears, the line grows, then the name slides out.</summary>
 public partial class LoadingScreen : UserControl
 {
-    const double ShownSeconds = 10, FadeSeconds = 0.4;
+    const double ShownSeconds = 5, FadeSeconds = 0.4;
     bool started;
+
+    public event EventHandler? Finished;
 
     public LoadingScreen()
     {
@@ -33,17 +35,21 @@ public partial class LoadingScreen : UserControl
         {
             // The emblem starts in the middle and moves aside when the rest arrives.
             var toMiddle = (Logo.ActualWidth - Emblem.ActualWidth) / 2;
-            Play(Emblem, OpacityProperty, 0, 1, 0.2, 0.8);
-            Play(EmblemScale, ScaleTransform.ScaleXProperty, 0.85, 1, 0.2, 0.8);
-            Play(EmblemScale, ScaleTransform.ScaleYProperty, 0.85, 1, 0.2, 0.8);
-            Play(EmblemMove, TranslateTransform.XProperty, toMiddle, 0, 1.5, 0.7);
-            Play(LineScale, ScaleTransform.ScaleYProperty, 0, 1, 2.1, 0.6);
-            Play(WordsMove, TranslateTransform.XProperty, -Words.ActualWidth - Words.Margin.Left, 0, 2.6, 0.9);
-            Play(Developer, OpacityProperty, 0, 1, 3.5, 0.6);
+            Play(Emblem, OpacityProperty, 0, 1, 0.1, 0.5);
+            Play(EmblemScale, ScaleTransform.ScaleXProperty, 0.85, 1, 0.1, 0.5);
+            Play(EmblemScale, ScaleTransform.ScaleYProperty, 0.85, 1, 0.1, 0.5);
+            Play(EmblemMove, TranslateTransform.XProperty, toMiddle, 0, 0.9, 0.5);
+            Play(LineScale, ScaleTransform.ScaleYProperty, 0, 1, 1.3, 0.4);
+            Play(WordsMove, TranslateTransform.XProperty, -Words.ActualWidth - Words.Margin.Left, 0, 1.6, 0.7);
+            Play(Developer, OpacityProperty, 0, 1, 2.2, 0.4);
         }
 
         var fade = new DoubleAnimation(1, 0, Seconds(FadeSeconds)) { BeginTime = TimeSpan.FromSeconds(ShownSeconds - FadeSeconds) };
-        fade.Completed += (_, _) => Visibility = Visibility.Collapsed;
+        fade.Completed += (_, _) =>
+        {
+            Visibility = Visibility.Collapsed;
+            Finished?.Invoke(this, EventArgs.Empty);
+        };
         BeginAnimation(OpacityProperty, fade);
     }
 

@@ -41,7 +41,10 @@ public partial class App : Application
 
         scanner = new WiaScanner();
         var dialogs = new WpfDialogs();
-        var main = new MainViewModel(scanner, new ButtonStore(DataFolder), new DocumentSaver(), TimeProvider.System, dialogs, updater);
+        var main = new MainViewModel(scanner, new ButtonStore(DataFolder), new DocumentSaver(), TimeProvider.System, dialogs, updater)
+        {
+            Activation = new ActivationViewModel(new Activation(DataFolder)),
+        };
         var window = new MainWindow(main, dialogs);
         MainWindow = window;
         SessionEnding += (_, ending) =>

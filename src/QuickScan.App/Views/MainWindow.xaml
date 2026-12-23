@@ -100,7 +100,7 @@
             </DockPanel>
         </Border>
 
-        <DockPanel Grid.Row="3">
+        <DockPanel Grid.Row="3" IsEnabled="{Binding Activation.IsActivated}">
             <Border DockPanel.Dock="Bottom" Margin="24,0,24,20" Padding="12" CornerRadius="8" BorderThickness="1"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
@@ -179,9 +179,12 @@
             <views:ButtonEditor />
         </Border>
 
+        <views:ActivationScreen x:Name="ActivationPage" Grid.Row="1" Grid.RowSpan="3" Grid.ColumnSpan="2" DataContext="{Binding Activation}"
+                                Visibility="{Binding IsActivated, Converter={StaticResource HideWhen}}" />
+
         <ui:ContentDialogHost x:Name="DialogHost" Grid.RowSpan="4" Grid.ColumnSpan="2" />
 
         <!-- Below the title bar, so the window can still be moved and closed. -->
-        <views:LoadingScreen Grid.Row="1" Grid.RowSpan="3" Grid.ColumnSpan="2" />
+        <views:LoadingScreen x:Name="Loading" Grid.Row="1" Grid.RowSpan="3" Grid.ColumnSpan="2" />
     </Grid>
 </ui:FluentWindow>

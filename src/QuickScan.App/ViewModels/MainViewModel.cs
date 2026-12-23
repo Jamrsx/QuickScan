@@ -33,6 +33,7 @@ public partial class MainViewModel : ObservableObject
         auto.Saved += result => OnUi(() => ShowResult(result));
     }
 
+    public ActivationViewModel? Activation { get; init; }
     public ObservableCollection<ButtonCardViewModel> Cards { get; } = [];
 
     [ObservableProperty]
