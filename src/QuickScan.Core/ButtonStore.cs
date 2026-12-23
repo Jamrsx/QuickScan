@@ -6,7 +6,7 @@ namespace QuickScan.Core;
 public record LoadResult(IReadOnlyList<ScanButton> Buttons, bool UsedBackup);
 
 /// <summary>Keeps the user's buttons in a file, with a backup of the previous version.</summary>
-public class ButtonStore(string folder)
+public class ButtonStore(string folder, Action<TimeSpan>? wait = null)
 {
     const int ReadAttempts = 5;
     static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(200);
@@ -34,7 +34,7 @@ public class ButtonStore(string folder)
         else File.Move(temporary, main);
     }
 
-    static List<ScanButton>? Read(string path)
+    List<ScanButton>? Read(string path)
     {
         if (!File.Exists(path)) return null;
         try
@@ -48,12 +48,12 @@ public class ButtonStore(string folder)
     }
 
     /// <summary>Waits a moment if a backup or antivirus program has the file open.</summary>
-    static string ReadText(string path)
+    string ReadText(string path)
     {
         for (var attempt = 1; ; attempt++)
         {
             try { return File.ReadAllText(path); }
-            catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && attempt < ReadAttempts) { Thread.Sleep(RetryDelay); }
+            catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && attempt < ReadAttempts) { (wait ?? Thread.Sleep)(RetryDelay); }
         }
     }
 }

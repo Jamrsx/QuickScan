@@ -80,8 +80,11 @@ public sealed class ButtonStoreTests : IDisposable
     {
         var store = new ButtonStore(folder.Path);
         store.Save(ThreeButtons());
-        var locked = File.Open(folder.File("buttons.json"), FileMode.Open, FileAccess.Read, FileShare.None);
-        _ = Task.Delay(300).ContinueWith(_ => locked.Dispose());
-        Assert.Equal(3, store.Load().Buttons.Count);
+        using var locked = File.Open(folder.File("buttons.json"), FileMode.Open, FileAccess.Read, FileShare.None);
+        var waits = 0;
+        // Free the file while the store waits, so the test doesn't depend on how fast the PC is.
+        var waiting = new ButtonStore(folder.Path, _ => { if (++waits == 2) locked.Dispose(); });
+        Assert.Equal(3, waiting.Load().Buttons.Count);
+        Assert.Equal(2, waits);
     }
 }
