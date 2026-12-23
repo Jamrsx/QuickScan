@@ -1,0 +1,53 @@
+<UserControl x:Class="QuickScan.App.Views.LoadingScreen"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource ApplicationBackgroundBrush}"
+             AutomationProperties.Name="Preparing QuickScan">
+    <Grid>
+        <!-- Shrinks to fit small windows. -->
+        <Viewbox StretchDirection="DownOnly" Margin="40,24,40,132">
+            <StackPanel x:Name="Logo" Orientation="Horizontal" AutomationProperties.Name="AJB Tech Solutions">
+                <Rectangle x:Name="Emblem" Width="212" Height="200" Fill="{DynamicResource TextFillColorPrimaryBrush}" RenderTransformOrigin="0.5,0.5">
+                    <Rectangle.OpacityMask>
+                        <ImageBrush ImageSource="/Assets/ajb.png" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Rectangle.OpacityMask>
+                    <Rectangle.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="EmblemScale" />
+                            <TranslateTransform x:Name="EmblemMove" />
+                        </TransformGroup>
+                    </Rectangle.RenderTransform>
+                </Rectangle>
+                <Rectangle x:Name="Line" Width="8" Height="176" Margin="16,0,0,0" Fill="#F5A752" RenderTransformOrigin="0.5,0.5">
+                    <Rectangle.RenderTransform>
+                        <ScaleTransform x:Name="LineScale" />
+                    </Rectangle.RenderTransform>
+                </Rectangle>
+                <!-- Clipped, so the words come out from behind the line. -->
+                <Border ClipToBounds="True" VerticalAlignment="Center">
+                    <StackPanel x:Name="Words" Margin="24,0,4,0" TextElement.FontFamily="/QuickScan;component/Assets/Fonts/#Montserrat" TextElement.FontWeight="Bold" TextElement.FontSize="50"
+                                TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+                        <StackPanel.RenderTransform>
+                            <TranslateTransform x:Name="WordsMove" />
+                        </StackPanel.RenderTransform>
+                        <TextBlock Text="TECH" />
+                        <TextBlock Text="SOLUTIONS" Margin="0,-6,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Viewbox>
+
+        <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,28">
+            <TextBlock Text="Preparing..." HorizontalAlignment="Center" Margin="0,0,0,12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Border Width="240" Height="4" CornerRadius="2" Background="{DynamicResource ControlStrongFillColorDisabledBrush}">
+                <Border CornerRadius="2" Background="#F5A752" RenderTransformOrigin="0,0.5">
+                    <Border.RenderTransform>
+                        <ScaleTransform x:Name="Progress" ScaleX="0" />
+                    </Border.RenderTransform>
+                </Border>
+            </Border>
+            <TextBlock x:Name="Developer" Text="Developed by: Althian James P. Baron" HorizontalAlignment="Center" Margin="0,24,0,0"
+                       FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

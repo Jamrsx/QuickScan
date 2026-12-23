@@ -180,5 +180,8 @@
         </Border>
 
         <ui:ContentDialogHost x:Name="DialogHost" Grid.RowSpan="4" Grid.ColumnSpan="2" />
+
+        <!-- Below the title bar, so the window can still be moved and closed. -->
+        <views:LoadingScreen Grid.Row="1" Grid.RowSpan="3" Grid.ColumnSpan="2" />
     </Grid>
 </ui:FluentWindow>
