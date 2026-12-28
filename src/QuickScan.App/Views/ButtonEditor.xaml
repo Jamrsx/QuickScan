@@ -108,63 +108,106 @@
 
                 <ui:Button Content="{Binding ShowIconsText}" Click="OnShowIconsClick" />
 
-                <TextBlock Style="{StaticResource Label}" Text="File name" />
-                <ui:TextBox Text="{Binding FileName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="File name" />
-                <CheckBox Margin="-11,4,0,0" Content="Insert date in file name" IsChecked="{Binding InsertDate}" />
-                <TextBlock Style="{StaticResource Note}" Visibility="{Binding Preview, Converter={StaticResource ShowWhen}}">
-                    <Run Text="Saves as" /> <Run Text="{Binding Preview, Mode=OneWay}" FontWeight="SemiBold" />
-                </TextBlock>
-                <TextBlock Style="{StaticResource Note}" Text="{Binding FileNameError}" Opacity="1" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                           Visibility="{Binding FileNameError, Converter={StaticResource ShowWhen}}" />
-                <CheckBox Margin="-11,4,0,0" Content="Ask for the name before each scan" IsChecked="{Binding AskName}"
-                          Visibility="{Binding ShowAskName, Converter={StaticResource ShowWhen}}" />
-
-                <TextBlock Style="{StaticResource Label}" Text="File type" />
-                <ComboBox ItemsSource="{Binding FileTypes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding FileType}" AutomationProperties.Name="File type" />
-
-                <TextBlock Style="{StaticResource Label}" Text="Save to" />
-                <DockPanel>
-                    <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Browse" Click="OnBrowseClick" />
-                    <ui:TextBox Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Save to" />
-                </DockPanel>
-
-                <StackPanel Visibility="{Binding ShowExistsChoice, Converter={StaticResource ShowWhen}}">
-                    <TextBlock Style="{StaticResource Label}" Text="If the file name already exists" />
-                    <RadioButton x:Name="KeepBothChoice" GroupName="Exists" Content="Keep both (adds __1, __2)" IsChecked="{Binding Replace, Converter={StaticResource Not}}" />
-                    <RadioButton GroupName="Exists" Content="Replace the old file" IsChecked="{Binding Replace}" />
-                </StackPanel>
-                <TextBlock Style="{StaticResource Note}" Text="{Binding ConflictWarning}" Opacity="1" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                           Visibility="{Binding ConflictWarning, Converter={StaticResource ShowWhen}}" />
-
-                <StackPanel Visibility="{Binding ShowStartWait, Converter={StaticResource ShowWhen}}">
+                <StackPanel Visibility="{Binding IsGroup, Converter={StaticResource ShowWhen}}">
+                    <TextBlock Style="{StaticResource Label}" Text="Documents, in the order you feed them" />
+                    <ItemsControl ItemsSource="{Binding GroupSteps}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,6" Padding="10,6,4,6" CornerRadius="6" BorderThickness="1"
+                                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <ui:Button Appearance="Transparent" Padding="6" Icon="{ui:SymbolIcon ArrowUp24}" ToolTip="Move up" AutomationProperties.Name="Move up" CommandParameter="{Binding}"
+                                                       Command="{Binding DataContext.MoveStepUpCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                            <ui:Button Appearance="Transparent" Padding="6" Icon="{ui:SymbolIcon ArrowDown24}" ToolTip="Move down" AutomationProperties.Name="Move down" CommandParameter="{Binding}"
+                                                       Command="{Binding DataContext.MoveStepDownCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                            <ui:Button Appearance="Transparent" Padding="6" Icon="{ui:SymbolIcon Dismiss24}" ToolTip="Take out of the group" AutomationProperties.Name="Take out of the group" CommandParameter="{Binding}"
+                                                       Command="{Binding DataContext.RemoveStepCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Number}" MinWidth="18" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        <Border Width="26" Height="26" CornerRadius="5" Margin="4,0,10,0" Background="{Binding ColorKey, Converter={StaticResource ColorKey}}">
+                                            <ui:SymbolIcon Symbol="{Binding IconKey, Converter={StaticResource IconKey}}" FontSize="16" Foreground="{Binding ColorKey, Converter={StaticResource IconColor}}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ui:Button Content="Add button" Icon="{ui:SymbolIcon Add24}" Click="OnAddStepClick" />
+                    <TextBlock Style="{StaticResource Note}" Text="Add at least 2 buttons." />
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding GroupWarning}" Opacity="1" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                               Visibility="{Binding GroupWarning, Converter={StaticResource ShowWhen}}" />
                     <TextBlock Style="{StaticResource Label}">
-                        <Run Text="Check for paper every" /> <Run Text="{Binding StartWait, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="seconds" />
+                        <Run Text="Next document after" /> <Run Text="{Binding FinishWait, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="seconds without paper" />
                     </TextBlock>
-                    <Slider Minimum="1" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="1" Value="{Binding StartWait}" AutomationProperties.Name="Seconds between paper checks" />
-                </StackPanel>
-                <StackPanel Visibility="{Binding ShowFinishWait, Converter={StaticResource ShowWhen}}">
+                    <Slider Minimum="3" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="1" Value="{Binding FinishWait}" AutomationProperties.Name="Seconds before the next document" />
+                    <TextBlock Style="{StaticResource Note}" Text="Wait for the next document's name on the button before you feed it." />
                     <TextBlock Style="{StaticResource Label}">
-                        <Run Text="Save after" /> <Run Text="{Binding FinishWait, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="seconds without paper" />
+                        <Run Text="Stop after" /> <Run Text="{Binding StopWait, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="seconds if nothing is fed" />
                     </TextBlock>
-                    <Slider Minimum="5" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="5" Value="{Binding FinishWait}" AutomationProperties.Name="Seconds without paper before saving" />
+                    <Slider Minimum="10" Maximum="300" TickFrequency="10" IsSnapToTickEnabled="True" SmallChange="10" LargeChange="10" Value="{Binding StopWait}" AutomationProperties.Name="Seconds before the group stops" />
                 </StackPanel>
 
-                <TextBlock Margin="0,28,0,0" Text="Scan quality" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                <TextBlock Style="{StaticResource Label}" Margin="0,12,0,6" Text="Resolution" />
-                <ComboBox ItemsSource="{Binding Resolutions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Dpi}" AutomationProperties.Name="Resolution" />
-                <TextBlock Style="{StaticResource Label}" Text="Color mode" />
-                <ComboBox ItemsSource="{Binding Colors}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Color}" AutomationProperties.Name="Color mode" />
-                <TextBlock Style="{StaticResource Label}" Text="Paper size" />
-                <ComboBox ItemsSource="{Binding Papers}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Paper}" AutomationProperties.Name="Paper size" />
-                <CheckBox Margin="-11,8,0,0" Content="Scan both sides" IsChecked="{Binding TwoSided}" Visibility="{Binding ShowTwoSided, Converter={StaticResource ShowWhen}}" />
-                <TextBlock Style="{StaticResource Label}">
-                    <Run Text="Brightness" /> <Run Text="{Binding Brightness, Mode=OneWay}" FontWeight="SemiBold" />
-                </TextBlock>
-                <Slider Minimum="-50" Maximum="50" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="5" Value="{Binding Brightness}" AutomationProperties.Name="Brightness" />
-                <TextBlock Style="{StaticResource Label}">
-                    <Run Text="Contrast" /> <Run Text="{Binding Contrast, Mode=OneWay}" FontWeight="SemiBold" />
-                </TextBlock>
-                <Slider Minimum="-50" Maximum="50" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="5" Value="{Binding Contrast}" AutomationProperties.Name="Contrast" />
+                <StackPanel Visibility="{Binding IsDocument, Converter={StaticResource ShowWhen}}">
+                    <TextBlock Style="{StaticResource Label}" Text="File name" />
+                    <ui:TextBox Text="{Binding FileName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="File name" />
+                    <CheckBox Margin="-11,4,0,0" Content="Insert date in file name" IsChecked="{Binding InsertDate}" />
+                    <TextBlock Style="{StaticResource Note}" Visibility="{Binding Preview, Converter={StaticResource ShowWhen}}">
+                        <Run Text="Saves as" /> <Run Text="{Binding Preview, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding FileNameError}" Opacity="1" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                               Visibility="{Binding FileNameError, Converter={StaticResource ShowWhen}}" />
+                    <CheckBox Margin="-11,4,0,0" Content="Ask for the name before each scan" IsChecked="{Binding AskName}"
+                              Visibility="{Binding ShowAskName, Converter={StaticResource ShowWhen}}" />
+
+                    <TextBlock Style="{StaticResource Label}" Text="File type" />
+                    <ComboBox ItemsSource="{Binding FileTypes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding FileType}" AutomationProperties.Name="File type" />
+
+                    <TextBlock Style="{StaticResource Label}" Text="Save to" />
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Browse" Click="OnBrowseClick" />
+                        <ui:TextBox Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Save to" />
+                    </DockPanel>
+
+                    <StackPanel Visibility="{Binding ShowExistsChoice, Converter={StaticResource ShowWhen}}">
+                        <TextBlock Style="{StaticResource Label}" Text="If the file name already exists" />
+                        <RadioButton x:Name="KeepBothChoice" GroupName="Exists" Content="Keep both (adds __1, __2)" IsChecked="{Binding Replace, Converter={StaticResource Not}}" />
+                        <RadioButton GroupName="Exists" Content="Replace the old file" IsChecked="{Binding Replace}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding ConflictWarning}" Opacity="1" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                               Visibility="{Binding ConflictWarning, Converter={StaticResource ShowWhen}}" />
+
+                    <StackPanel Visibility="{Binding ShowStartWait, Converter={StaticResource ShowWhen}}">
+                        <TextBlock Style="{StaticResource Label}">
+                            <Run Text="Check for paper every" /> <Run Text="{Binding StartWait, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="seconds" />
+                        </TextBlock>
+                        <Slider Minimum="1" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="1" Value="{Binding StartWait}" AutomationProperties.Name="Seconds between paper checks" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding ShowFinishWait, Converter={StaticResource ShowWhen}}">
+                        <TextBlock Style="{StaticResource Label}">
+                            <Run Text="Save after" /> <Run Text="{Binding FinishWait, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="seconds without paper" />
+                        </TextBlock>
+                        <Slider Minimum="5" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="5" Value="{Binding FinishWait}" AutomationProperties.Name="Seconds without paper before saving" />
+                    </StackPanel>
+
+                    <TextBlock Margin="0,28,0,0" Text="Scan quality" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock Style="{StaticResource Label}" Margin="0,12,0,6" Text="Resolution" />
+                    <ComboBox ItemsSource="{Binding Resolutions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Dpi}" AutomationProperties.Name="Resolution" />
+                    <TextBlock Style="{StaticResource Label}" Text="Color mode" />
+                    <ComboBox ItemsSource="{Binding Colors}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Color}" AutomationProperties.Name="Color mode" />
+                    <TextBlock Style="{StaticResource Label}" Text="Paper size" />
+                    <ComboBox ItemsSource="{Binding Papers}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Paper}" AutomationProperties.Name="Paper size" />
+                    <CheckBox Margin="-11,8,0,0" Content="Scan both sides" IsChecked="{Binding TwoSided}" Visibility="{Binding ShowTwoSided, Converter={StaticResource ShowWhen}}" />
+                    <TextBlock Style="{StaticResource Label}">
+                        <Run Text="Brightness" /> <Run Text="{Binding Brightness, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
+                    <Slider Minimum="-50" Maximum="50" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="5" Value="{Binding Brightness}" AutomationProperties.Name="Brightness" />
+                    <TextBlock Style="{StaticResource Label}">
+                        <Run Text="Contrast" /> <Run Text="{Binding Contrast, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
+                    <Slider Minimum="-50" Maximum="50" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="5" Value="{Binding Contrast}" AutomationProperties.Name="Contrast" />
+                </StackPanel>
             </StackPanel>
         </views:SmoothScrollViewer>
     </DockPanel>

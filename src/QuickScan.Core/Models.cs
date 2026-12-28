@@ -1,6 +1,6 @@
 namespace QuickScan.Core;
 
-public enum ButtonType { Normal, AutoContinuous, AutoIndividual }
+public enum ButtonType { Normal, AutoContinuous, AutoIndividual, Group }
 public enum FileType { Pdf, Jpeg, Png, Tiff }
 public enum ExistsAction { Replace, KeepBoth }
 public enum ColorMode { Color, Grayscale, BlackAndWhite }
@@ -27,6 +27,10 @@ public record ScanButton
     public ScanSettings Scan { get; init; } = new(300, ColorMode.Color, PaperSize.A4, false, 0, 0);
     public int StartWaitSeconds { get; init; } = 2;
     public int FinishWaitSeconds { get; init; } = 10;
+    /// <summary>Only for a group: it turns itself off after this time without paper.</summary>
+    public int StopWaitSeconds { get; init; } = 60;
+    /// <summary>Only for a group: the buttons whose documents are scanned, in order.</summary>
+    public IReadOnlyList<Guid>? Steps { get; init; }
 
     public static ScanButton CreateDefault(ButtonType type) => new()
     {

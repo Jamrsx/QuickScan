@@ -6,7 +6,7 @@ namespace QuickScan.App.ViewModels;
 public partial class ButtonCardViewModel(ScanButton button) : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(Details), nameof(IsAuto), nameof(IsNormal), nameof(ColorKey), nameof(IconKey))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(Details), nameof(IsAuto), nameof(IsNormal), nameof(IsGroup), nameof(ColorKey), nameof(IconKey))]
     public partial ScanButton Button { get; set; } = button;
 
     [ObservableProperty]
@@ -19,12 +19,20 @@ public partial class ButtonCardViewModel(ScanButton button) : ObservableObject
 
     [ObservableProperty] public partial bool IsPaused { get; set; }
     [ObservableProperty] public partial bool CanFinish { get; set; }
+    [ObservableProperty] public partial bool CanGoNext { get; set; }
+    [ObservableProperty] public partial string NextText { get; set; } = "";
+    /// <summary>For a group, the names of its buttons in order.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Details))]
+    public partial IReadOnlyList<string> StepNames { get; set; } = [];
+
     [ObservableProperty] public partial int PageCount { get; set; }
     [ObservableProperty] public partial string StatusText { get; set; } = "";
 
     public string Name => Button.Name;
     public bool IsAuto => Button.Type != ButtonType.Normal;
     public bool IsNormal => !IsAuto;
+    public bool IsGroup => Button.Type == ButtonType.Group;
     public bool IsActive => IsScanning || IsOn;
     public string ColorKey => Button.ColorKey;
     public string IconKey => Button.IconKey;
@@ -33,6 +41,7 @@ public partial class ButtonCardViewModel(ScanButton button) : ObservableObject
     {
         get
         {
+            if (IsGroup) return StepNames.Count == 0 ? "Group without buttons" : "In order: " + string.Join("  ", StepNames.Select((name, i) => $"{i + 1}. {name}"));
             var type = Button.Type switch
             {
                 ButtonType.AutoContinuous => "Auto: one document\n",
@@ -55,10 +64,27 @@ public partial class ButtonCardViewModel(ScanButton button) : ObservableObject
         IsOn = auto.Active?.Id == Button.Id;
         IsPaused = IsOn && auto.State == AutoState.Paused;
         PageCount = IsOn ? auto.PageCount : 0;
-        CanFinish = IsOn && Button.Type == ButtonType.AutoContinuous && PageCount > 0;
+        CanFinish = IsOn && Button.Type != ButtonType.AutoIndividual && PageCount > 0;
+        CanGoNext = IsOn && IsGroup && auto.State is (AutoState.WaitingForPaper or AutoState.FinishCountdown);
+        NextText = PageCount > 0 ? "Next document" : "Skip";
         if (!IsOn)
         {
-            if (IsAuto) StatusText = "";
+            if (IsAuto) StatusText = auto.StoppedEarly is { } stopped && stopped.Group.Id == Button.Id
+                ? $"Stopped, no paper. Not scanned: {string.Join(", ", stopped.Missing.Select(b => b.Name))}." : "";
+            return;
+        }
+        if (IsGroup)
+        {
+            var document = $"{auto.Current!.Name} ({auto.Step + 1} of {auto.StepCount})";
+            StatusText = auto.State switch
+            {
+                AutoState.Scanning => $"{document}: scanning, {Messages.Pages(PageCount)}",
+                AutoState.FinishCountdown => $"{document}: {Messages.Pages(PageCount)}. Next document in {auto.SecondsLeft} s",
+                AutoState.Saving => $"{document}: saving…",
+                AutoState.Paused when auto.Problem is { } trouble => $"{document}: {Messages.For(trouble)}",
+                AutoState.Paused => $"{document} is not saved yet.",
+                _ => $"Feed {document}. Stops in {auto.SecondsLeft} s",
+            };
             return;
         }
         var individual = Button.Type == ButtonType.AutoIndividual;

@@ -54,6 +54,9 @@
                 <ui:Button Content="Continue" Appearance="Primary" Margin="0,8,8,4"
                            Command="{Binding DataContext.ResumeAutoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                            Visibility="{Binding IsPaused, Converter={StaticResource ShowWhen}}" />
+                <ui:Button Content="{Binding NextText}" Margin="0,8,8,4"
+                           Command="{Binding DataContext.NextInGroupCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                           Visibility="{Binding CanGoNext, Converter={StaticResource ShowWhen}}" />
                 <ui:Button Content="Finish" Appearance="Primary" Margin="0,8,8,4"
                            Command="{Binding DataContext.FinishAutoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                            Visibility="{Binding CanFinish, Converter={StaticResource ShowWhen}}" />

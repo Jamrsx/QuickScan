@@ -71,6 +71,7 @@ public partial class MainViewModel : ObservableObject
             await dialogs.ShowMessageAsync("Buttons not loaded", "Your buttons couldn't be read, because another program is using the file. They are not lost. Close QuickScan, wait a moment, then open it again.");
         }
         foreach (var button in loaded.Buttons) Cards.Add(new ButtonCardViewModel(button));
+        ShowSteps();
         await RefreshScannersAsync();
         if (loaded.UsedBackup)
             await dialogs.ShowMessageAsync("Buttons restored", "Your button settings were damaged, so the last backup was used. Check that your buttons are correct.");
@@ -210,10 +211,11 @@ public partial class MainViewModel : ObservableObject
         if (auto.Active?.Id == card.Button.Id) await auto.TurnOffAsync();
         else if (scan is not null) await dialogs.ShowMessageAsync("Scan in progress", "Wait for the current scan to finish, then turn on auto scan.");
         else if (SelectedScanner is not { } device) await dialogs.ShowMessageAsync("No scanner", Messages.For(ScannerProblem.NotConnected));
+        else if (card.IsGroup && StepsOf(card.Button).Count == 0) await dialogs.ShowMessageAsync("Empty group", $"\"{card.Name}\" has no buttons left. Open its settings and add the buttons to scan.");
         else
         {
             Result = null;
-            await auto.TurnOnAsync(device.Id, card.Button);
+            await auto.TurnOnAsync(device.Id, card.Button, card.IsGroup ? StepsOf(card.Button) : null);
         }
         await AfterAutoActionAsync();
     }
@@ -226,9 +228,25 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    async Task NextInGroupAsync()
+    {
+        await auto.NextAsync();
+        await AfterAutoActionAsync();
+    }
+
+    /// <summary>The group's buttons that still exist, in order.</summary>
+    List<ScanButton> StepsOf(ScanButton group) => (group.Steps ?? [])
+        .Select(id => Cards.FirstOrDefault(c => c.Button.Id == id && !c.IsGroup)?.Button).OfType<ScanButton>().ToList();
+
+    void ShowSteps()
+    {
+        foreach (var card in Cards) card.StepNames = card.IsGroup ? StepsOf(card.Button).Select(b => b.Name).ToList() : [];
+    }
+
+    [RelayCommand]
     async Task CancelAutoAsync()
     {
-        if (auto.Active?.Type == ButtonType.AutoContinuous && auto.HasUnsavedPages
+        if (auto.Active?.Type is (ButtonType.AutoContinuous or ButtonType.Group) && auto.HasUnsavedPages
             && !await AskWhileHeldAsync(() => dialogs.ConfirmAsync("Discard this document?", $"{Messages.Pages(UnsavedPageCount)} will be lost.", "Discard"))) return;
         await auto.CancelAsync();
         ShowAuto();
@@ -369,7 +387,10 @@ public partial class MainViewModel : ObservableObject
     async Task DeleteAsync(ButtonCardViewModel card)
     {
         if (!await CanChangeAsync(card)) return;
-        if (!await dialogs.ConfirmAsync($"Delete \"{card.Name}\"?", "Only the button is deleted. Your scanned files stay.", "Delete")) return;
+        var groups = Cards.Where(c => c.Button.Steps?.Contains(card.Button.Id) == true).ToList();
+        var leaves = groups.Count == 0 ? "" : $" It's also taken out of {string.Join(" and ", groups.Select(g => $"\"{g.Name}\""))}.";
+        if (!await dialogs.ConfirmAsync($"Delete \"{card.Name}\"?", $"Only the button is deleted. Your scanned files stay.{leaves}", "Delete")) return;
+        foreach (var group in groups) group.Button = group.Button with { Steps = group.Button.Steps!.Where(id => id != card.Button.Id).ToList() };
         Cards.Remove(card);
         if (Editor?.ToButton().Id == card.Button.Id) Editor = null;
         StoreButtons();
@@ -377,6 +398,11 @@ public partial class MainViewModel : ObservableObject
 
     async Task<bool> CanChangeAsync(ButtonCardViewModel card)
     {
+        if (auto.Active is { } active && active.Steps?.Contains(card.Button.Id) == true)
+        {
+            await dialogs.ShowMessageAsync("Button in use", $"\"{active.Name}\" is using this button. Turn the group off, then try again.");
+            return false;
+        }
         if (!card.IsActive) return true;
         await dialogs.ShowMessageAsync("Button in use", $"\"{card.Name}\" is scanning. Turn it off or wait until it finishes, then try again.");
         return false;
@@ -384,6 +410,7 @@ public partial class MainViewModel : ObservableObject
 
     void StoreButtons()
     {
+        ShowSteps();
         if (!buttonsLoaded)
         {
             _ = dialogs.ShowMessageAsync("Button not saved", "Your saved buttons couldn't be read, so they were left alone. Close QuickScan, open it again, then make this change.");

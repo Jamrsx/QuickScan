@@ -15,12 +15,19 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
     CancellationTokenSource stop = new();
     string scannerId = "";
     DateOnly documentDate;
-    DateTimeOffset nextTry, finishAt;
-    bool held;
+    DateTimeOffset nextTry, finishAt, stopAt;
+    ScanButton[] steps = [];
+    bool held, endAfterSave;
 
     public AutoState State { get; private set; }
+    /// <summary>The button that is turned on.</summary>
     public ScanButton? Active { get; private set; }
-    /// <summary>Pages in the open document, or files saved by an individual scan since it was turned on.</summary>
+    /// <summary>The button whose settings are used now: the active one, or in a group the one whose turn it is.</summary>
+    public ScanButton? Current => Active is null ? null : IsGroup ? steps[Step] : Active;
+    /// <summary>Which of the group's documents is next, from 0.</summary>
+    public int Step { get; private set; }
+    public int StepCount => steps.Length;
+    /// <summary>Pages in the open document, or files saved by an individual scan since it was turned on or since its turn in a group.</summary>
     public int PageCount { get; private set; }
     public int SecondsLeft { get; private set; }
     public ScannerProblem? Problem { get; private set; }
@@ -34,28 +41,36 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
         {
             held = value;
             // Give the user the full time again after a question.
-            if (!value && State == AutoState.FinishCountdown) Wait();
+            if (!value && (State == AutoState.FinishCountdown || IsGroup && State == AutoState.WaitingForPaper)) Wait();
         }
     }
     public bool HasUnsavedPages => pages.Count > 0 || Unsaved is not null;
 
     public event Action? Changed;
     public event Action<SaveResult>? Saved;
+    /// <summary>Set when a group turned itself off in the middle of a set: the group and the buttons that got no document.</summary>
+    public (ScanButton Group, IReadOnlyList<ScanButton> Missing)? StoppedEarly { get; private set; }
 
-    bool Individual => Active?.Type == ButtonType.AutoIndividual;
+    bool IsGroup => Active?.Type == ButtonType.Group;
+    bool Individual => Current?.Type == ButtonType.AutoIndividual;
 
     /// <summary>Turns the active button off first. Does nothing if that button's pages could not be saved.</summary>
-    public async Task TurnOnAsync(string scanner, ScanButton button)
+    /// <param name="groupSteps">For a group, its buttons in order.</param>
+    public async Task TurnOnAsync(string scanner, ScanButton button, IReadOnlyList<ScanButton>? groupSteps = null)
     {
         if (button.Type == ButtonType.Normal) throw new ArgumentException("Not an automatic button.", nameof(button));
+        if (button.Type == ButtonType.Group && groupSteps is not { Count: > 0 }) throw new ArgumentException("The group is empty.", nameof(groupSteps));
         await TurnOffAsync();
         if (State != AutoState.Off) return;
         stop = new CancellationTokenSource();
         scannerId = scanner;
+        steps = groupSteps?.ToArray() ?? [];
+        Step = 0;
+        endAfterSave = false;
+        StoppedEarly = null;
         Active = button;
         PageCount = 0;
-        nextTry = Now + StartWait;
-        Set(AutoState.WaitingForPaper);
+        Wait();
     }
 
     /// <summary>Turns off. Pages of an open document are saved, not lost.</summary>
@@ -79,8 +94,20 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
         try
         {
             if (Active is null) return;
+            endAfterSave = true;
             if (Unsaved is not null) await SaveUnsavedAsync(null, false);
             else await SaveDocumentAsync();
+        }
+        finally { gate.Release(); }
+    }
+
+    /// <summary>In a group, saves the open document and goes to the next one. Without pages, it skips the document.</summary>
+    public async Task NextAsync()
+    {
+        await gate.WaitAsync();
+        try
+        {
+            if (IsGroup && State is (AutoState.WaitingForPaper or AutoState.FinishCountdown)) await SaveDocumentAsync();
         }
         finally { gate.Release(); }
     }
@@ -116,7 +143,11 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
         try
         {
             if (Unsaved is null) return;
-            if (otherFolder is not null) Active = Active! with { Folder = otherFolder };
+            if (otherFolder is not null)
+            {
+                if (IsGroup) steps[Step] = steps[Step] with { Folder = otherFolder };
+                else Active = Active! with { Folder = otherFolder };
+            }
             await SaveUnsavedAsync(otherFolder, asCopy);
         }
         finally { gate.Release(); }
@@ -130,17 +161,24 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
         {
             if (Held || State is not (AutoState.WaitingForPaper or AutoState.FinishCountdown)) return;
             var finishing = State == AutoState.FinishCountdown && Now >= finishAt;
-            if (finishing || Now >= nextTry)
+            var stopping = IsGroup && State == AutoState.WaitingForPaper && Now >= stopAt;
+            if (finishing || stopping || Now >= nextTry)
             {
                 // Before finishing, one more try picks up paper that was loaded at the last moment.
-                var before = pages.Count;
+                var before = PageCount;
                 await ScanAsync();
-                if (finishing && State == AutoState.FinishCountdown && pages.Count == before
-                    && !Held && !stop.IsCancellationRequested) await SaveDocumentAsync();
+                var nothingNew = PageCount == before && !Held && !stop.IsCancellationRequested;
+                if (finishing && State == AutoState.FinishCountdown && nothingNew) await SaveDocumentAsync();
+                else if (stopping && State == AutoState.WaitingForPaper && nothingNew) StopGroup();
             }
             if (State == AutoState.FinishCountdown)
             {
-                SecondsLeft = Math.Max(0, (int)Math.Ceiling((finishAt - Now).TotalSeconds));
+                SecondsLeft = SecondsUntil(finishAt);
+                Changed?.Invoke();
+            }
+            else if (IsGroup && State == AutoState.WaitingForPaper)
+            {
+                SecondsLeft = SecondsUntil(stopAt);
                 Changed?.Invoke();
             }
         }
@@ -148,11 +186,12 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
     }
 
     DateTimeOffset Now => time.GetUtcNow();
+    int SecondsUntil(DateTimeOffset moment) => Math.Max(0, (int)Math.Ceiling((moment - Now).TotalSeconds));
     TimeSpan StartWait => TimeSpan.FromSeconds(Active!.StartWaitSeconds);
 
     async Task ScanAsync()
     {
-        var button = Active!;
+        var button = Current!;
         var resting = State;
         var work = ScanWork.NewFolder();
         var gotPages = false;
@@ -213,13 +252,15 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
     {
         nextTry = Now + StartWait;
         finishAt = Now + TimeSpan.FromSeconds(Active!.FinishWaitSeconds);
-        SecondsLeft = Active.FinishWaitSeconds;
-        Set(pages.Count > 0 ? AutoState.FinishCountdown : AutoState.WaitingForPaper);
+        stopAt = Now + TimeSpan.FromSeconds(Active.StopWaitSeconds);
+        var open = IsGroup ? PageCount > 0 : pages.Count > 0;
+        SecondsLeft = IsGroup && !open ? Active.StopWaitSeconds : Active.FinishWaitSeconds;
+        Set(open ? AutoState.FinishCountdown : AutoState.WaitingForPaper);
     }
 
     void SaveSheet(IReadOnlyList<ScannedPage> sheet)
     {
-        var button = Active!;
+        var button = Current!;
         var name = FileNamer.BaseName(button.FileName, button.InsertDate, ScanWork.Today(time));
         // Individual scans never replace a file, whatever the button says.
         Unsaved = new UnsavedScan(saver, new SaveRequest(sheet, button.Folder, name, button.FileType, ExistsAction.KeepBoth, '-'));
@@ -232,8 +273,8 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
 
     async Task SaveDocumentAsync()
     {
-        if (pages.Count == 0) { TurnOff(); return; }
-        var button = Active!;
+        if (pages.Count == 0) { EndDocument(); return; }
+        var button = Current!;
         var name = FileNamer.BaseName(button.FileName, button.InsertDate, documentDate);
         Unsaved = new UnsavedScan(saver, new SaveRequest(pages.ToList(), button.Folder, name, button.FileType, button.OnExists));
         pages.Clear();
@@ -252,10 +293,10 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
             if (Individual)
             {
                 PageCount++;
-                if (stop.IsCancellationRequested) TurnOff();
+                if (stop.IsCancellationRequested || endAfterSave) TurnOff();
                 else Wait();
             }
-            else TurnOff();
+            else EndDocument();
             Saved?.Invoke(result);
         }
         catch (Exception e)
@@ -263,6 +304,21 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
             SaveError = e;
             Set(AutoState.Paused);
         }
+    }
+
+    /// <summary>A group goes on with its next document, and after the last one with the first. Other buttons turn off.</summary>
+    void EndDocument()
+    {
+        if (!IsGroup || endAfterSave) { TurnOff(); return; }
+        Step = (Step + 1) % steps.Length;
+        PageCount = 0;
+        Wait();
+    }
+
+    void StopGroup()
+    {
+        if (Step > 0) StoppedEarly = (Active!, steps[Step..]);
+        TurnOff();
     }
 
     void TurnOff()

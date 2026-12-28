@@ -118,6 +118,43 @@ public class ButtonEditorViewModelTests
     }
 
     [Fact]
+    public void Group_HoldsOtherButtonsInTheUsersOrder()
+    {
+        var (a, b, c) = (Named("a"), Named("b"), Named("c"));
+        var otherGroup = ScanButton.CreateDefault(ButtonType.Group) with { Name = "g" };
+        var editor = New(null, true, a, b, c, otherGroup);
+        editor.Type = ButtonType.Group;
+        editor.Name = "Loan set";
+        Assert.Equal([a, b, c], editor.AddableButtons);
+        editor.AddStepCommand.Execute(a);
+        Assert.False(editor.CanSave);
+        editor.AddStepCommand.Execute(b);
+        editor.AddStepCommand.Execute(c);
+        Assert.True(editor.CanSave);
+        editor.MoveStepUpCommand.Execute(editor.GroupSteps[2]);
+        editor.MoveStepUpCommand.Execute(editor.GroupSteps[0]);
+        Assert.Equal(["1 a", "2 c", "3 b"], editor.GroupSteps.Select(s => $"{s.Number} {s.Name}"));
+        editor.RemoveStepCommand.Execute(editor.GroupSteps[0]);
+        editor.MoveStepDownCommand.Execute(editor.GroupSteps[0]);
+        var saved = editor.ToButton();
+        Assert.Equal([b.Id, c.Id], saved.Steps!);
+        Assert.Equal(["b", "c"], New(saved, false, a, b, c).GroupSteps.Select(s => s.Name));
+        Assert.Equal(["c"], New(saved, false, a, c).GroupSteps.Select(s => s.Name));
+    }
+
+    [Fact]
+    public void Group_WarnsAboutButtonsThatReplaceTheirFile()
+    {
+        var (a, b) = (Named("a"), Named("b") with { OnExists = ExistsAction.Replace });
+        var editor = New(ScanButton.CreateDefault(ButtonType.Group) with { Name = "g", Steps = [a.Id] }, false, a, b);
+        Assert.Null(editor.GroupWarning);
+        editor.AddStepCommand.Execute(b);
+        Assert.Contains("\"b\"", editor.GroupWarning);
+    }
+
+    static ScanButton Named(string name) => ScanButton.CreateDefault(ButtonType.Normal) with { Name = name, FileName = name };
+
+    [Fact]
     public void ToButton_KeepsIdAndAllValues()
     {
         var button = ScanButton.CreateDefault(ButtonType.AutoContinuous) with

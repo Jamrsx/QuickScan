@@ -1,4 +1,6 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using QuickScan.Core;
 
 namespace QuickScan.App.ViewModels;
@@ -10,7 +12,8 @@ public partial class ButtonEditorViewModel : ObservableObject
 {
     static readonly int[] OfferedResolutions = [100, 150, 200, 300, 400, 600];
 
-    const int FirstIcons = 16;
+    const int FirstIcons = 16, FewestSteps = 2;
+    const int DocumentWait = 10, GroupDocumentWait = 5;
 
     readonly ScanButton original;
     readonly IReadOnlyList<ScanButton> others;
@@ -29,7 +32,11 @@ public partial class ButtonEditorViewModel : ObservableObject
         (IconKey, Folder, Replace) = (button.IconKey, button.Folder, button.OnExists == ExistsAction.Replace);
         (Dpi, Color, Paper, TwoSided) = (button.Scan.Dpi, button.Scan.Color, button.Scan.Paper, button.Scan.TwoSided);
         (Brightness, Contrast) = (button.Scan.Brightness, button.Scan.Contrast);
-        (StartWait, FinishWait) = (button.StartWaitSeconds, button.FinishWaitSeconds);
+        (StartWait, FinishWait, StopWait) = (button.StartWaitSeconds, button.FinishWaitSeconds, button.StopWaitSeconds);
+        AddableButtons = others.Where(b => b.Type != ButtonType.Group && b.Id != button.Id).ToList();
+        foreach (var id in button.Steps ?? [])
+            if (AddableButtons.FirstOrDefault(b => b.Id == id) is { } step) GroupSteps.Add(new GroupStepViewModel(step));
+        NumberSteps();
         FileTypes = FileTypesFor(Type);
         FileType = button.FileType;
         applying = false;
@@ -46,7 +53,8 @@ public partial class ButtonEditorViewModel : ObservableObject
     public string Title => IsNew ? "New button" : $"{original.Name} settings";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowAskName), nameof(ShowStartWait), nameof(ShowFinishWait), nameof(ShowExistsChoice), nameof(TypeHelp))]
+    [NotifyPropertyChangedFor(nameof(ShowAskName), nameof(ShowStartWait), nameof(ShowFinishWait), nameof(ShowExistsChoice), nameof(TypeHelp),
+        nameof(IsGroup), nameof(IsDocument), nameof(CanSave))]
     public partial ButtonType Type { get; set; }
 
     [ObservableProperty] public partial string Name { get; set; } = "";
@@ -73,6 +81,7 @@ public partial class ButtonEditorViewModel : ObservableObject
     [ObservableProperty] public partial int Contrast { get; set; }
     [ObservableProperty] public partial int StartWait { get; set; }
     [ObservableProperty] public partial int FinishWait { get; set; }
+    [ObservableProperty] public partial int StopWait { get; set; }
 
     public IReadOnlyList<Option<int>> Resolutions { get; }
     public bool ShowTwoSided { get; }
@@ -82,6 +91,7 @@ public partial class ButtonEditorViewModel : ObservableObject
         new(ButtonType.Normal, "Normal scan"),
         new(ButtonType.AutoContinuous, "Auto Continuous Scan"),
         new(ButtonType.AutoIndividual, "Auto Individual Scan"),
+        new(ButtonType.Group, "Group (scan in order)"),
     ];
 
     public IReadOnlyList<Option<ColorMode>> Colors { get; } =
@@ -102,8 +112,59 @@ public partial class ButtonEditorViewModel : ObservableObject
     /// <summary>The list sets null while its items are replaced, which must not lose the icon.</summary>
     public string? SelectedIcon { get => IconKey; set { if (value is not null) IconKey = value; } }
 
+    // Groups
+    public bool IsGroup => Type == ButtonType.Group;
+    public bool IsDocument => !IsGroup;
+    public IReadOnlyList<ScanButton> AddableButtons { get; }
+    public ObservableCollection<GroupStepViewModel> GroupSteps { get; } = [];
+
+    public string? GroupWarning
+    {
+        get
+        {
+            var names = GroupSteps.Select(s => s.Button).Where(Replaces).Select(b => $"\"{b.Name}\"").Distinct().ToList();
+            return names.Count == 0 ? null
+                : $"{string.Join(" and ", names)} {(names.Count == 1 ? "replaces its" : "replace their")} old file, so each new set replaces the last one.";
+        }
+    }
+
+    [RelayCommand]
+    void AddStep(ScanButton button)
+    {
+        GroupSteps.Add(new GroupStepViewModel(button));
+        NumberSteps();
+    }
+
+    [RelayCommand]
+    void RemoveStep(GroupStepViewModel step)
+    {
+        GroupSteps.Remove(step);
+        NumberSteps();
+    }
+
+    [RelayCommand]
+    void MoveStepUp(GroupStepViewModel step) => MoveStep(step, -1);
+
+    [RelayCommand]
+    void MoveStepDown(GroupStepViewModel step) => MoveStep(step, 1);
+
+    void MoveStep(GroupStepViewModel step, int by)
+    {
+        var from = GroupSteps.IndexOf(step);
+        if (from + by < 0 || from + by >= GroupSteps.Count) return;
+        GroupSteps.Move(from, from + by);
+        NumberSteps();
+    }
+
+    void NumberSteps()
+    {
+        for (var i = 0; i < GroupSteps.Count; i++) GroupSteps[i].Number = i + 1;
+        OnPropertyChanged(nameof(GroupWarning));
+        OnPropertyChanged(nameof(CanSave));
+    }
+
     public bool ShowAskName => Type == ButtonType.Normal;
-    public bool ShowStartWait => Type != ButtonType.Normal;
+    public bool ShowStartWait => Type is ButtonType.AutoContinuous or ButtonType.AutoIndividual;
     public bool ShowFinishWait => Type == ButtonType.AutoContinuous;
     public bool ShowExistsChoice => Type != ButtonType.AutoIndividual;
 
@@ -111,6 +172,7 @@ public partial class ButtonEditorViewModel : ObservableObject
     {
         ButtonType.AutoContinuous => "Feed paper and it scans by itself. All pages go into one document.",
         ButtonType.AutoIndividual => "Feed paper and it scans by itself. Every sheet is saved as its own file.",
+        ButtonType.Group => "Scans your other buttons in order. Feed one document at a time. Each one is saved with its own button's settings.",
         _ => "Click the button to scan the loaded paper.",
     };
 
@@ -123,13 +185,15 @@ public partial class ButtonEditorViewModel : ObservableObject
     {
         get
         {
+            if (IsGroup) return null;
             var mine = ToButton();
-            var other = others.FirstOrDefault(b => b.Id != mine.Id && SameFile(b, mine) && (Replaces(b) || Replaces(mine)));
+            var other = others.FirstOrDefault(b => b.Type != ButtonType.Group && b.Id != mine.Id && SameFile(b, mine) && (Replaces(b) || Replaces(mine)));
             return other is null ? null : $"\"{other.Name}\" saves to the same file, so one can replace the other's scans.";
         }
     }
 
-    public bool CanSave => !string.IsNullOrWhiteSpace(Name) && !string.IsNullOrWhiteSpace(Folder) && FileNameError is null;
+    public bool CanSave => !string.IsNullOrWhiteSpace(Name)
+        && (IsGroup ? GroupSteps.Count >= FewestSteps : !string.IsNullOrWhiteSpace(Folder) && FileNameError is null);
 
     public ScanButton ToButton() => original with
     {
@@ -146,6 +210,8 @@ public partial class ButtonEditorViewModel : ObservableObject
         Scan = new ScanSettings(Dpi, Color, Paper, TwoSided, Math.Clamp(Brightness, -50, 50), Math.Clamp(Contrast, -50, 50)),
         StartWaitSeconds = Math.Clamp(StartWait, 1, 30),
         FinishWaitSeconds = Math.Clamp(FinishWait, 3, 120),
+        StopWaitSeconds = Math.Clamp(StopWait, 10, 300),
+        Steps = IsGroup ? GroupSteps.Select(s => s.Button.Id).ToList() : null,
     };
 
     partial void OnNameChanged(string value) => ApplySuggestedName();
@@ -158,6 +224,9 @@ public partial class ButtonEditorViewModel : ObservableObject
     partial void OnTypeChanged(ButtonType value)
     {
         if (applying) return;
+        // Between documents a shorter wait is better: paper fed before it ends joins the last document.
+        if (value == ButtonType.Group && FinishWait == DocumentWait) FinishWait = GroupDocumentWait;
+        else if (value == ButtonType.AutoContinuous && FinishWait == GroupDocumentWait) FinishWait = DocumentWait;
         var wanted = FileType;
         FileTypes = FileTypesFor(value);
         FileType = FileTypes.Any(o => o.Value == wanted) ? wanted : FileType.Pdf;

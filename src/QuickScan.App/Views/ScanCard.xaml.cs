@@ -36,7 +36,7 @@ public partial class ScanCard : UserControl
         void Add(string text, System.Windows.Input.ICommand command) =>
             menu.Items.Add(new MenuItem { Header = text, Command = command, CommandParameter = Item });
         if (!Item.IsAuto) Add("Scan with a different name", Main.ScanWithNameCommand);
-        Add("Open folder", Main.OpenFolderCommand);
+        if (!Item.IsGroup) Add("Open folder", Main.OpenFolderCommand);
         Add("Duplicate", Main.DuplicateCommand);
         menu.Items.Add(new Separator());
         Add("Delete", Main.DeleteCommand);

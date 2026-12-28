@@ -60,6 +60,67 @@ public sealed class MainViewModelTests : IDisposable
         Assert.All(main.Cards, c => Assert.False(c.IsOn));
     }
 
+    async Task PassTime(MainViewModel main, double seconds)
+    {
+        for (var t = 0.0; t < seconds; t += 0.5)
+        {
+            time.Advance(TimeSpan.FromSeconds(0.5));
+            await main.TickAsync();
+        }
+    }
+
+    ScanButton Group(params ScanButton[] steps) =>
+        Button("set", ButtonType.Group) with { Steps = steps.Select(s => s.Id).ToList(), StartWaitSeconds = 1, FinishWaitSeconds = 5, StopWaitSeconds = 30 };
+
+    [Fact]
+    public async Task Group_ScansItsButtonsInOrder_AndShowsWhatIsNext()
+    {
+        var (a, b) = (Button("lrv"), Button("disclosure"));
+        var main = await StartAsync(a, b, Group(a, b));
+        var card = main.Cards[2];
+        Assert.Contains("1. lrv", card.Details);
+        await main.ToggleAutoCommand.ExecuteAsync(card);
+        Assert.StartsWith("Feed lrv (1 of 2).", card.StatusText);
+        Assert.Equal("Skip", card.NextText);
+        scanner.Sheets = 1;
+        await PassTime(main, 1);
+        Assert.StartsWith("lrv (1 of 2): 1 page.", card.StatusText);
+        Assert.Equal("Next document", card.NextText);
+        await main.NextInGroupCommand.ExecuteAsync(null);
+        Assert.Equal(["lrv.pdf"], Saved);
+        Assert.StartsWith("Feed disclosure (2 of 2).", card.StatusText);
+        await PassTime(main, 40);
+        Assert.False(card.IsOn);
+        Assert.Equal("Stopped, no paper. Not scanned: disclosure.", card.StatusText);
+        Assert.False(card.CanGoNext);
+        await main.ToggleAutoCommand.ExecuteAsync(card);
+        Assert.StartsWith("Feed lrv", card.StatusText);
+    }
+
+    [Fact]
+    public async Task ButtonOfARunningGroup_CannotBeChanged()
+    {
+        var (a, b) = (Button("lrv"), Button("disclosure"));
+        var main = await StartAsync(a, b, Group(a, b));
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[2]);
+        await main.EditCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Null(main.Editor);
+        Assert.Single(dialogs.Messages);
+    }
+
+    [Fact]
+    public async Task DeletedButton_LeavesItsGroup_AndAnEmptyGroupIsNotTurnedOn()
+    {
+        var a = Button("lrv");
+        var main = await StartAsync(a, Group(a));
+        await main.DeleteCommand.ExecuteAsync(main.Cards[0]);
+        Assert.Contains("\"set\"", dialogs.Messages[0]);
+        Assert.Empty(store.Load().Buttons.Single().Steps!);
+        await main.ToggleAutoCommand.ExecuteAsync(main.Cards[0]);
+        Assert.False(main.Cards[0].IsOn);
+        Assert.Equal(2, dialogs.Messages.Count);
+    }
+
     [Fact]
     public async Task Click_ScansAndShowsResult()
     {
