@@ -98,7 +98,7 @@ public partial class ButtonEditorViewModel : ObservableObject
         [new(ColorMode.Color, "Color"), new(ColorMode.Grayscale, "Grayscale"), new(ColorMode.BlackAndWhite, "Black and white")];
 
     public IReadOnlyList<Option<PaperSize>> Papers { get; } =
-        [new(PaperSize.A4, "A4"), new(PaperSize.Letter, "Letter"), new(PaperSize.Legal, "Legal")];
+        [new(PaperSize.Auto, "Auto (fits the paper)"), new(PaperSize.A4, "A4"), new(PaperSize.Letter, "Letter"), new(PaperSize.Legal, "Legal")];
 
     public IReadOnlyList<string> ColorKeys { get; } = Appearance.ColorKeys;
     public ColorPickerViewModel ColorPicker { get; }

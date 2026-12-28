@@ -101,7 +101,8 @@ public sealed class WiaScanner : IScanner, IDisposable
         {
             ColorMode.Color => (3, 24),
             ColorMode.Grayscale => (2, 8),
-            _ => (0, 1),
+            // Auto needs shades of gray to see the paper. SavePage makes it black and white.
+            _ => settings.Paper == PaperSize.Auto ? (2, 8) : (0, 1),
         };
         item.Properties[DataType].Value = dataType;
         item.Properties[Depth].Value = depth;
@@ -114,12 +115,13 @@ public sealed class WiaScanner : IScanner, IDisposable
         {
             PaperSize.A4 => (8.27, 11.69),
             PaperSize.Letter => (8.5, 11.0),
-            _ => (8.5, 14.0),
+            PaperSize.Legal => (8.5, 14.0),
+            _ => (double.MaxValue, double.MaxValue) // everything the scanner can reach
         };
         int fullWidth = item.Properties[Width].SubTypeMax, fullHeight = item.Properties[Height].SubTypeMax;
-        var width = Math.Min((int)Math.Round(inchesWide * settings.Dpi), fullWidth);
+        var width = (int)Math.Min(Math.Round(inchesWide * settings.Dpi), fullWidth);
         item.Properties[Width].Value = width;
-        item.Properties[Height].Value = Math.Min((int)Math.Round(inchesHigh * settings.Dpi), fullHeight);
+        item.Properties[Height].Value = (int)Math.Min(Math.Round(inchesHigh * settings.Dpi), fullHeight);
         // Paper sits in the middle of the feeder.
         item.Properties[Left].Value = (fullWidth - width) / 2;
         item.Properties[Brightness].Value = settings.Brightness;
@@ -143,6 +145,13 @@ public sealed class WiaScanner : IScanner, IDisposable
     static ScannedPage SavePage(byte[] bitmap, ScanSettings settings, PageFormat format, string folder)
     {
         BitmapSource image = BitmapFrame.Create(new MemoryStream(bitmap), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        if (settings.Paper == PaperSize.Auto)
+        {
+            var shades = settings.Color == ColorMode.Color ? PixelFormats.Bgr24 : PixelFormats.Gray8;
+            if (image.Format != shades) image = new FormatConvertedBitmap(image, shades, null, 0);
+            image = new CroppedBitmap(image, PaperFinder.Find(image, settings.Dpi));
+            if (settings.Color == ColorMode.BlackAndWhite) image = BlackAndWhite.From(image);
+        }
         var pixelFormat = settings.Color switch
         {
             ColorMode.Color => PixelFormats.Bgr24,

@@ -9,3 +9,5 @@ Measured on 2026-12-22 with `tools/ScannerProbe` and `tools/TwainProbe`.
 - **Two-sided (3088 = 5):** the front arrives, then the back about 0.2 seconds later, then the end of the sheet.
 - **Speed:** about 5 seconds per sheet at 100 dpi.
 - **Width:** images are 8.5 inches wide by default. Paper is centered in the feeder.
+- **Paper size:** the driver has no automatic size (WIA Page Size 3097 only allows 0). The largest area is 8.5 x 14 inches.
+- **Outside the paper:** the driver fills it with exact white (255). Blank white paper is 250 to 255 with some darker pixels along its edges, so everything that isn't exact white belongs to the paper. Auto paper size uses this.

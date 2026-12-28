@@ -25,6 +25,8 @@ A group scans your other buttons in order, for example LRV, then Disclosure, the
 
 JPEG and PNG hold one page each, so a normal scan of several pages gives `name.jpg`, `name_p2.jpg` and so on.
 
+With the paper size set to Auto, QuickScan scans the largest area (8.5 x 14 inches) and trims the page to the paper that was fed.
+
 Auto scan checks for paper every few seconds, because the scanner can't tell the PC that paper was loaded.
 
 ## Requirements

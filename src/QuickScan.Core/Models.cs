@@ -4,7 +4,7 @@ public enum ButtonType { Normal, AutoContinuous, AutoIndividual, Group }
 public enum FileType { Pdf, Jpeg, Png, Tiff }
 public enum ExistsAction { Replace, KeepBoth }
 public enum ColorMode { Color, Grayscale, BlackAndWhite }
-public enum PaperSize { A4, Letter, Legal }
+public enum PaperSize { A4, Letter, Legal, Auto }
 
 public record ScanSettings(int Dpi, ColorMode Color, PaperSize Paper, bool TwoSided, int Brightness, int Contrast);
 
