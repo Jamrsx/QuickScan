@@ -21,7 +21,7 @@ Get `QuickScan-win-Setup.exe` from the [latest release](https://github.com/Jamrs
 | Auto Individual Scan | when you feed paper | one file per sheet |
 | Group (scan in order) | when you feed paper | one document for each of the buttons you put in it |
 
-A group scans your other buttons in order, for example LRV, then Disclosure, then Payments Guide. Feed one document at a time. Each one is saved with its own button's name, folder, file type and settings. After a set time without paper, the next document follows. After the last one it starts again with the first. It turns itself off if nothing is fed for a while.
+A group scans your other buttons in order, for example LRV, then Disclosure, then Payments Guide. Feed one document at a time. Each one is saved with its own button's name, folder, file type and settings. After a set time without paper, the next document follows. After the last one the group turns itself off. It also turns itself off if no paper is fed for a set time, 10 seconds unless you change it, and shows which documents were not scanned.
 
 JPEG and PNG hold one page each, so a normal scan of several pages gives `name.jpg`, `name_p2.jpg` and so on.
 

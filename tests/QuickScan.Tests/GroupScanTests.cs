@@ -44,14 +44,17 @@ public sealed class GroupScanTests : IDisposable
     string[] Files(string step) => Directory.Exists(folder.File(step)) ? Directory.GetFiles(folder.File(step)).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal).ToArray() : [];
 
     [Fact]
-    public async Task Documents_AreSavedInOrder_WithTheirOwnSettings_ThenItStartsAgain()
+    public async Task Documents_AreSavedInOrder_WithTheirOwnSettings_ThenItStops()
     {
-        await TurnOn(Step("a"), Step("b", FileType.Tiff), Step("c", FileType.Jpeg) with { OnExists = ExistsAction.KeepBoth });
+        ScanButton[] steps = [Step("a"), Step("b", FileType.Tiff), Step("c", FileType.Jpeg) with { OnExists = ExistsAction.KeepBoth }];
+        await TurnOn(steps);
         await Feed(2);
         Assert.Equal((1, "b", 0), (auto.Step, auto.Current!.Name, auto.PageCount));
         await Feed(1);
         await Feed(1);
-        Assert.Equal((0, AutoState.WaitingForPaper), (auto.Step, auto.State));
+        Assert.Equal((AutoState.Off, null), (auto.State, auto.Active));
+        Assert.Empty(Missing);
+        await TurnOn(steps);
         for (var i = 0; i < 3; i++) await Feed(1);
         Assert.Equal(["a.pdf"], Files("a"));
         Assert.Equal(["b.tif"], Files("b").Select(f => f.Replace(".tiff", ".tif")));
@@ -71,12 +74,11 @@ public sealed class GroupScanTests : IDisposable
     }
 
     [Fact]
-    public async Task AfterAWholeSet_StoppingMissesNothing()
+    public async Task SkippingTheLastDocument_StopsTheGroup()
     {
         await TurnOn(Step("a"), Step("b"));
         await Feed(1);
-        await Feed(1);
-        await Wait(40);
+        await auto.NextAsync();
         Assert.Equal(AutoState.Off, auto.State);
         Assert.Empty(Missing);
     }

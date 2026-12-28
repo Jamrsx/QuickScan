@@ -28,7 +28,7 @@ public record ScanButton
     public int StartWaitSeconds { get; init; } = 2;
     public int FinishWaitSeconds { get; init; } = 10;
     /// <summary>Only for a group: it turns itself off after this time without paper.</summary>
-    public int StopWaitSeconds { get; init; } = 60;
+    public int StopWaitSeconds { get; init; } = 10;
     /// <summary>Only for a group: the buttons whose documents are scanned, in order.</summary>
     public IReadOnlyList<Guid>? Steps { get; init; }
 

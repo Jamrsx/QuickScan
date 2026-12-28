@@ -65,7 +65,8 @@ public partial class ButtonCardViewModel(ScanButton button) : ObservableObject
         IsPaused = IsOn && auto.State == AutoState.Paused;
         PageCount = IsOn ? auto.PageCount : 0;
         CanFinish = IsOn && Button.Type != ButtonType.AutoIndividual && PageCount > 0;
-        CanGoNext = IsOn && IsGroup && auto.State is (AutoState.WaitingForPaper or AutoState.FinishCountdown);
+        CanGoNext = IsOn && IsGroup && auto.State is (AutoState.WaitingForPaper or AutoState.FinishCountdown)
+            && (PageCount == 0 || auto.Step < auto.StepCount - 1); // after the last document there is only Finish
         NextText = PageCount > 0 ? "Next document" : "Skip";
         if (!IsOn)
         {
@@ -79,7 +80,7 @@ public partial class ButtonCardViewModel(ScanButton button) : ObservableObject
             StatusText = auto.State switch
             {
                 AutoState.Scanning => $"{document}: scanning, {Messages.Pages(PageCount)}",
-                AutoState.FinishCountdown => $"{document}: {Messages.Pages(PageCount)}. Next document in {auto.SecondsLeft} s",
+                AutoState.FinishCountdown => $"{document}: {Messages.Pages(PageCount)}. {(auto.Step < auto.StepCount - 1 ? "Next document" : "Finishes")} in {auto.SecondsLeft} s",
                 AutoState.Saving => $"{document}: saving…",
                 AutoState.Paused when auto.Problem is { } trouble => $"{document}: {Messages.For(trouble)}",
                 AutoState.Paused => $"{document} is not saved yet.",

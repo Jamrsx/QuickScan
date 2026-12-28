@@ -95,6 +95,15 @@ public sealed class MainViewModelTests : IDisposable
         Assert.False(card.CanGoNext);
         await main.ToggleAutoCommand.ExecuteAsync(card);
         Assert.StartsWith("Feed lrv", card.StatusText);
+        await main.NextInGroupCommand.ExecuteAsync(null);
+        scanner.Sheets = 1;
+        await PassTime(main, 1);
+        Assert.StartsWith("disclosure (2 of 2): 1 page. Finishes in", card.StatusText);
+        Assert.False(card.CanGoNext);
+        Assert.True(card.CanFinish);
+        await PassTime(main, 8);
+        Assert.False(card.IsOn);
+        Assert.Equal("", card.StatusText);
     }
 
     [Fact]

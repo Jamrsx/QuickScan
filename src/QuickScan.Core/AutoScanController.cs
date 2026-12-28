@@ -309,8 +309,8 @@ public class AutoScanController(IScanner scanner, DocumentSaver saver, TimeProvi
     /// <summary>A group goes on with its next document, and after the last one with the first. Other buttons turn off.</summary>
     void EndDocument()
     {
-        if (!IsGroup || endAfterSave) { TurnOff(); return; }
-        Step = (Step + 1) % steps.Length;
+        if (!IsGroup || endAfterSave || Step == steps.Length - 1) { TurnOff(); return; }
+        Step++;
         PageCount = 0;
         Wait();
     }
