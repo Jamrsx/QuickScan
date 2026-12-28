@@ -149,7 +149,7 @@ public sealed class WiaScanner : IScanner, IDisposable
         {
             var shades = settings.Color == ColorMode.Color ? PixelFormats.Bgr24 : PixelFormats.Gray8;
             if (image.Format != shades) image = new FormatConvertedBitmap(image, shades, null, 0);
-            image = new CroppedBitmap(image, PaperFinder.Find(image, settings.Dpi));
+            image = PaperFinder.Trim(image, settings.Dpi);
             if (settings.Color == ColorMode.BlackAndWhite) image = BlackAndWhite.From(image);
         }
         var pixelFormat = settings.Color switch

@@ -46,6 +46,38 @@ public class PaperFinderTests
         Assert.Equal(paper, PaperFinder.Find(Scan(PixelFormats.Bgr24, paper), Dpi));
     }
 
+    [Theory]
+    [InlineData(1206)] // A4 on the ADS-1100W, stretched while it was fed
+    [InlineData(1186)]
+    public void StretchedPaper_IsShrunkToItsSize_WithNothingCut(int height)
+    {
+        foreach (var format in new[] { PixelFormats.Bgr24, PixelFormats.Gray8 })
+        {
+            var bytes = format.BitsPerPixel / 8;
+            // Black lines in the first and the last rows of the paper.
+            var pixels = new byte[850 * bytes * 1400];
+            Array.Fill(pixels, (byte)255);
+            foreach (var y in Enumerable.Range(0, 8).Concat(Enumerable.Range(height - 8, 8)))
+                Array.Fill(pixels, (byte)0, (y * 850 + 8) * bytes, 834 * bytes);
+            var page = PaperFinder.Trim(BitmapSource.Create(850, 1400, Dpi, Dpi, format, null, pixels, 850 * bytes), Dpi);
+            Assert.Equal((827, 1169, format), (page.PixelWidth, page.PixelHeight, page.Format));
+            var result = new byte[827 * bytes * 1169];
+            page.CopyPixels(result, 827 * bytes, 0);
+            Assert.True(result[(3 * 827 + 400) * bytes] < 60 && result[(1165 * 827 + 400) * bytes] < 60);
+            Assert.True(result[(600 * 827 + 400) * bytes] > 200);
+        }
+    }
+
+    [Theory]
+    [InlineData(850, 1300)]
+    [InlineData(300, 640)]
+    public void OtherPages_AreNotResized(int width, int height)
+    {
+        var page = PaperFinder.Trim(Scan(PixelFormats.Bgr24, new(0, 0, width, height)), Dpi);
+        Assert.Equal((width, height), (page.PixelWidth, page.PixelHeight));
+        Assert.IsType<CroppedBitmap>(page);
+    }
+
     [Fact]
     public void NothingFound_KeepsTheWholeScan() =>
         Assert.Equal(new Int32Rect(0, 0, 850, 1400), PaperFinder.Find(Scan(PixelFormats.Gray8, new(0, 0, 0, 0)), Dpi));
