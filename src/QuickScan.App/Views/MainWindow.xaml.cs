@@ -21,7 +21,8 @@ public partial class MainWindow : FluentWindow
     readonly MainViewModel main;
     readonly DispatcherTimer timer = new() { Interval = TickInterval };
     int ticks;
-    bool readyToClose, asking;
+    TutorialTarget pointedAt;
+    bool readyToClose, asking, loaded, initialized;
 
     public MainWindow(MainViewModel main, WpfDialogs dialogs)
     {
@@ -35,14 +36,53 @@ public partial class MainWindow : FluentWindow
         dialogs.Host = DialogHost;
         main.PropertyChanged += OnMainChanged;
         timer.Tick += OnTick;
-        Loading.Finished += (_, _) => ActivationPage.FocusKey();
+        Loading.Finished += (_, _) =>
+        {
+            ActivationPage.FocusKey();
+            loaded = true;
+            StartTutorialIfNew();
+        };
+        TutorialPage.FindTarget = FindTutorialTarget;
+        if (main.Activation is { } key) key.PropertyChanged += (_, _) => StartTutorialIfNew();
         Loaded += async (_, _) =>
         {
             timer.Start();
             if (main.Activation is { } activation) await activation.CheckAsync();
             await main.InitializeAsync();
+            initialized = true;
+            StartTutorialIfNew();
         };
     }
+
+    /// <summary>Waits until the loading screen, the activation and any message at the start are done.</summary>
+    void StartTutorialIfNew()
+    {
+        if (loaded && initialized && main.Activation is not { IsActivated: false }) main.Tutorial?.StartIfNew();
+    }
+
+    FrameworkElement? FindTutorialTarget(TutorialTarget target)
+    {
+        var card = target switch
+        {
+            TutorialTarget.Scanner => ScannerBar,
+            TutorialTarget.Settings => EditorPanel,
+            TutorialTarget.Help => HelpButton,
+            TutorialTarget.FirstButton when main.Cards.Count > 0 => CardAt(main.Cards.IndexOf(main.Cards.FirstOrDefault(c => c.IsNormal) ?? main.Cards[0])),
+            TutorialTarget.NewButton => CardAt(main.Cards.Count),
+            _ => null,
+        };
+        if (target != pointedAt)
+        {
+            pointedAt = target;
+            if (target is TutorialTarget.FirstButton or TutorialTarget.NewButton) card?.BringIntoView();
+        }
+        return card;
+    }
+
+    /// <summary>The card itself, without the space around it.</summary>
+    FrameworkElement? CardAt(int index) =>
+        CardList.ItemContainerGenerator.ContainerFromIndex(index) is { } container && VisualTreeHelper.GetChildrenCount(container) > 0
+            ? VisualTreeHelper.GetChild(container, 0) as FrameworkElement : null;
 
     public void BringForward()
     {

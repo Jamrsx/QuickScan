@@ -8,6 +8,7 @@ Get `QuickScan-win-Setup.exe` from the [latest release](https://github.com/Jamrs
 
 - **Colors and icons:** Each button can have one of 24 colors, any color from the color wheel, and one of 104 icons.
 - **Dark and light mode:** Use the sun or moon button at the top right. QuickScan follows Windows until you choose.
+- **Tutorial:** A short tour opens the first time. Use the **?** button at the top right to see it again.
 - **Activation:** QuickScan asks for an activation key the first time it opens on a PC.
 - **Updates:** QuickScan checks this repository's releases every 4 hours while it's open. It downloads a new version by itself, then offers **Update now**. Otherwise it installs the next time you open QuickScan.
 - **Uninstall:** Windows Settings > Apps > Installed apps > QuickScan. Scans are kept, and so are your buttons, in case you install it again.

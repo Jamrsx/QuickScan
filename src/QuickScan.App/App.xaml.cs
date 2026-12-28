@@ -47,6 +47,7 @@ public partial class App : Application
         {
             Activation = new ActivationViewModel(new Activation(DataFolder)),
             Theme = theme,
+            Tutorial = new TutorialViewModel(DataFolder),
         };
         var window = new MainWindow(main, dialogs);
         MainWindow = window;

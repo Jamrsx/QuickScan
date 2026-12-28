@@ -67,7 +67,7 @@
             </DockPanel>
         </Border>
 
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Margin="24,8,24,0" Padding="16,12" CornerRadius="8" BorderThickness="1"
+        <Border x:Name="ScannerBar" Grid.Row="2" Grid.ColumnSpan="2" Margin="24,8,24,0" Padding="16,12" CornerRadius="8" BorderThickness="1"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
             <DockPanel>
@@ -85,6 +85,10 @@
                             </Style>
                         </ui:SymbolIcon.Style>
                     </ui:SymbolIcon>
+                </ui:Button>
+                <ui:Button x:Name="HelpButton" DockPanel.Dock="Right" Margin="12,-4,-8,-4" Appearance="Transparent" Command="{Binding Tutorial.StartCommand}"
+                           IsEnabled="{Binding Activation.IsActivated}" ToolTip="Show the tutorial" AutomationProperties.Name="Show the tutorial">
+                    <ui:SymbolIcon Symbol="QuestionCircle24" FontSize="20" />
                 </ui:Button>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse Width="9" Height="9" Margin="0,1,8,0">
@@ -196,6 +200,9 @@
 
         <views:ActivationScreen x:Name="ActivationPage" Grid.Row="1" Grid.RowSpan="3" Grid.ColumnSpan="2" DataContext="{Binding Activation}"
                                 Visibility="{Binding IsActivated, Converter={StaticResource HideWhen}}" />
+
+        <views:TutorialOverlay x:Name="TutorialPage" Grid.Row="1" Grid.RowSpan="3" Grid.ColumnSpan="2" DataContext="{Binding Tutorial}"
+                               Visibility="{Binding IsOpen, Converter={StaticResource ShowWhen}, FallbackValue=Collapsed}" />
 
         <ui:ContentDialogHost x:Name="DialogHost" Grid.RowSpan="4" Grid.ColumnSpan="2" />
 

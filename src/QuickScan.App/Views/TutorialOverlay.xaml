@@ -1,0 +1,31 @@
+<UserControl x:Class="QuickScan.App.Views.TutorialOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Tutorial"
+             KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
+    <Grid ClipToBounds="True">
+        <!-- The dark layer has a hole at the highlighted part. The layer under it stops clicks there too. -->
+        <Border Background="Transparent" />
+        <Path x:Name="Shade" Fill="#A6000000" />
+        <Border x:Name="Ring" HorizontalAlignment="Left" VerticalAlignment="Top" CornerRadius="10" BorderThickness="3"
+                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" IsHitTestVisible="False" />
+        <Border x:Name="Bubble" Width="340" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="20,16" CornerRadius="10" BorderThickness="1"
+                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+            <StackPanel>
+                <TextBlock Text="{Binding Progress}" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.75" />
+                <TextBlock Margin="0,4,0,0" Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <TextBlock Margin="0,8,0,16" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="20"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
+                <DockPanel LastChildFill="False">
+                    <ui:Button DockPanel.Dock="Left" Content="Skip tour" Appearance="Transparent" Command="{Binding CloseCommand}"
+                               Visibility="{Binding IsLast, Converter={StaticResource HideWhen}}" />
+                    <ui:Button x:Name="NextButton" DockPanel.Dock="Right" Content="{Binding NextText}" Appearance="Primary" MinWidth="76" Command="{Binding NextCommand}" />
+                    <ui:Button DockPanel.Dock="Right" Content="Back" Margin="0,0,8,0" Command="{Binding BackCommand}"
+                               Visibility="{Binding CanGoBack, Converter={StaticResource ShowWhen}}" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
